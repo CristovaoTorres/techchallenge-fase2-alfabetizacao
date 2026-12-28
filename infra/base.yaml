@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Base da pipeline de alfabetizacao - armazenamento, catalogo, consulta e alertas
+
+Parameters:
+  Projeto:
+    Type: String
+    Default: alfab
+    AllowedPattern: "^[a-z][a-z0-9]{2,15}$"
+  LimiteBytesConsulta:
+    Type: Number
+    Default: 2000000000
+    Description: O Athena cancela qualquer consulta que leia mais que isso (bytes)
+  EmailAlertas:
+    Type: String
+    Default: ""
+    Description: E-mail que recebe os alertas; vazio nao cria assinatura
+
+Conditions:
+  TemEmail: !Not [!Equals [!Ref EmailAlertas, ""]]
+
+Resources:
+  Dados:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${Projeto}-dados-${AWS::AccountId}"
+      VersioningConfiguration: { Status: Enabled }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expirar-resultados-athena
+            Status: Enabled
+            Prefix: athena-resultados/
+            ExpirationInDays: 7
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 }
+          - Id: limpar-uploads-incompletos
+            Status: Enabled
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  CatalogoBronze:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput: { Name: !Sub "${Projeto}_bronze" }
+  CatalogoSilver:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput: { Name: !Sub "${Projeto}_silver" }
+  CatalogoGold:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput: { Name: !Sub "${Projeto}_gold" }
+
+  Consultas:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Ref Projeto
+      RecursiveDeleteOption: true
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        BytesScannedCutoffPerQuery: !Ref LimiteBytesConsulta
+        EngineVersion: { SelectedEngineVersion: Athena engine version 3 }
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${Dados}/athena-resultados/"
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  Alertas:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "${Projeto}-alertas"
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  AssinaturaEmail:
+    Type: AWS::SNS::Subscription
+    Condition: TemEmail
+    Properties:
+      TopicArn: !Ref Alertas
+      Protocol: email
+      Endpoint: !Ref EmailAlertas
+
+Outputs:
+  Bucket: { Value: !Ref Dados }
+  WorkGroup: { Value: !Ref Consultas }
+  TopicoAlertas: { Value: !Ref Alertas }

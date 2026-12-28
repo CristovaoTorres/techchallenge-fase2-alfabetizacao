@@ -1,0 +1,19 @@
+# Ambientes e caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Credenciais e configuração local
+.env
+*.pem
+*credentials*.json
+*service-account*.json
+
+# Dados ficam no S3, não no repositório
+dados_locais/
+*.parquet
+
+# Material do curso, exclusivo do aluno
+*.pdf
