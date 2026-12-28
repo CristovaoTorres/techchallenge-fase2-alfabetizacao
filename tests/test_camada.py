@@ -1,0 +1,79 @@
+import json
+
+import pytest
+
+from alfab import bronze, camada, qualidade
+from alfab.qualidade import PipelineBloqueada, Regra, decidir
+from test_bronze import S3Falso
+
+ESQUEMA = {"ano": "INTEGER", "rede": "STRING", "proficiencia": "FLOAT"}
+MANIFESTO = {"run_id": "R2", "tabelas": {t: {"run_id_dados": "R1", "esquema": ESQUEMA} for t in bronze.TABELAS}}
+
+
+class AthenaFalso:
+    def __init__(self, valor="0"):
+        self.valor, self.comandos = valor, []
+
+    def executar(self, sql):
+        self.comandos.append(sql)
+        return {"id": "x", "bytes": 10, "ms": 1}
+
+    def linhas(self, sql):
+        return [{"valor": self.valor}], self.executar(sql)
+
+
+def regra(severidade="bloqueante", nome="r"):
+    return Regra(nome, severidade, "<=", 0, "teste", "SELECT COUNT(*) AS valor FROM ${silver.aluno}")
+
+
+def rodar(athena, regras):
+    s3 = S3Falso()
+    try:
+        camada.construir("silver", athena, s3, "b", "alfab", MANIFESTO, "20270102T090000Z", regras)
+        erro = None
+    except PipelineBloqueada as e:
+        erro = e
+    views = [c for c in athena.comandos if "VIEW" in c]
+    return s3, views, erro
+
+
+def test_regra_aprovada_publica_todas_as_tabelas():
+    s3, views, erro = rodar(AthenaFalso("0"), (regra(),))
+    assert erro is None and len(views) == len(list((camada.SQL / "silver").glob("*.sql")))
+
+
+def test_regra_bloqueante_reprovada_nao_publica_mas_grava_o_resultado():
+    s3, views, erro = rodar(AthenaFalso("5"), (regra(),))
+    assert erro and views == []
+    assert json.loads(s3.objetos["ops/qualidade/20270102T090000Z_silver.json"])["passou"] is False
+    assert json.loads(s3.objetos["ops/execucoes/20270102T090000Z_silver.json"])["situacao"] == "bloqueada"
+
+
+def test_regra_informativa_reprovada_publica():
+    _, views, erro = rodar(AthenaFalso("5"), (regra("informativa"),))
+    assert erro is None and views
+
+
+def test_medida_nula_reprova():
+    assert regra().avaliar(None) is False
+
+
+@pytest.mark.parametrize("regras, resultados", [((), []), ((regra(),), [])])
+def test_portao_fecha_se_nada_foi_medido(regras, resultados):
+    with pytest.raises(PipelineBloqueada):
+        decidir(regras, resultados)
+
+
+def test_todos_os_marcadores_sao_resolvidos_e_a_bronze_usa_a_carga_do_manifesto():
+    nomes = {p.stem for p in (camada.SQL / "silver").glob("*.sql")}
+    ctx = camada.Contexto("alfab", "20270102T090000Z", MANIFESTO, {"silver": nomes})
+    textos = [p.read_text(encoding="utf-8") for p in (camada.SQL / "silver").glob("*.sql")] + [r.sql for r in qualidade.SILVER]
+    for t in textos:
+        assert "${" not in ctx.resolver(t)
+    assert "run_id = 'R1'" in ctx.resolver("SELECT * FROM ${bronze.uf}")
+
+
+def test_as_sete_entidades_sao_usadas_na_silver():
+    nomes = {p.stem for p in (camada.SQL / "silver").glob("*.sql")}
+    tudo = " ".join(p.read_text(encoding="utf-8") for p in camada.SQL.rglob("*.sql"))
+    assert nomes and all("${bronze." + t + "}" in tudo for t in bronze.TABELAS)

@@ -6,7 +6,8 @@ Tech Challenge da Fase 2, Pós-Tech AI Scientist (FIAP). **Em construção.**
 |---|---|
 | Infraestrutura base (`infra/base.yaml`) | Implantada |
 | Bronze: extração do BigQuery para o S3 | Funcionando, execução manual |
-| Silver, Gold e regras de qualidade | A fazer |
+| Silver: 6 tabelas, contando a quarentena, e 14 regras de qualidade | Funcionando, execução manual |
+| Gold | A fazer |
 | Streaming, orquestração e alertas | A fazer |
 
 - [Proposta de arquitetura](PROPOSTA_ARQUITETURA.md)
@@ -29,6 +30,9 @@ aws cloudformation deploy --stack-name alfab-base --template-file infra/base.yam
 cp .env.example .env               # preencha os valores
 set -a; source .env; set +a
 PYTHONPATH=src python -m alfab.bronze
+PYTHONPATH=src python -m alfab.camada silver
 ```
 
 A extração lê a conta de serviço do Google no AWS Secrets Manager, no segredo indicado em `ALFAB_GCP_SEGREDO`. Ela precisa só do papel `roles/bigquery.readSessionUser`.
+
+A Silver é criada ao lado da versão atual. As regras (`src/alfab/qualidade.py`) são medidas e gravadas em `ops/qualidade/`; se uma regra bloqueante falha, o comando termina com código 2 e a versão anterior continua publicada.

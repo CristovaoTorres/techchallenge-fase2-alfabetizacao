@@ -61,6 +61,11 @@ Resources:
     Properties:
       CatalogId: !Ref AWS::AccountId
       DatabaseInput: { Name: !Sub "${Projeto}_gold" }
+  CatalogoOperacao:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput: { Name: !Sub "${Projeto}_ops" }
 
   Consultas:
     Type: AWS::Athena::WorkGroup
@@ -68,7 +73,8 @@ Resources:
       Name: !Ref Projeto
       RecursiveDeleteOption: true
       WorkGroupConfiguration:
-        EnforceWorkGroupConfiguration: true
+        # false: as tabelas gravam em pasta propria; com true, iriam para athena-resultados/, que expira
+        EnforceWorkGroupConfiguration: false
         PublishCloudWatchMetricsEnabled: true
         BytesScannedCutoffPerQuery: !Ref LimiteBytesConsulta
         EngineVersion: { SelectedEngineVersion: Athena engine version 3 }
