@@ -1,0 +1,199 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Execucao da pipeline de alfabetizacao - etapas, orquestracao, agendamento, registros e alarme
+
+Parameters:
+  Projeto: { Type: String, Default: alfab }
+  PapelExecucao:
+    Type: String
+    Description: ARN do papel usado por Lambda, Step Functions e Scheduler (LabRole no Learner Lab)
+  ChaveCodigo: { Type: String, Description: Pacote do codigo no bucket de dados }
+  ChaveBibliotecas: { Type: String, Description: Pacote de bibliotecas no bucket de dados }
+  ProjetoGcp: { Type: String, Description: Projeto do Google usado para ler o BigQuery }
+  SegredoGcp: { Type: String, Default: alfab/gcp-leitor }
+  Agendamento:
+    Type: String
+    Default: cron(0 6 * * ? *)
+    Description: Horario de Brasilia
+  EstadoAgendamento: { Type: String, Default: ENABLED, AllowedValues: [ENABLED, DISABLED] }
+
+Resources:
+  Bibliotecas:
+    Type: AWS::Lambda::LayerVersion
+    Properties:
+      LayerName: !Sub "${Projeto}-bibliotecas"
+      CompatibleRuntimes: [python3.13]
+      Content: { S3Bucket: !Sub "${Projeto}-dados-${AWS::AccountId}", S3Key: !Ref ChaveBibliotecas }
+
+  LogsEtapa:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${Projeto}-etapa"
+      RetentionInDays: 30
+
+  Etapa:
+    Type: AWS::Lambda::Function
+    DependsOn: LogsEtapa
+    Properties:
+      FunctionName: !Sub "${Projeto}-etapa"
+      Runtime: python3.13
+      Handler: alfab.etapa.executar
+      Role: !Ref PapelExecucao
+      Timeout: 900
+      MemorySize: 3008
+      EphemeralStorage: { Size: 1024 }
+      Layers: [!Ref Bibliotecas]
+      Code: { S3Bucket: !Sub "${Projeto}-dados-${AWS::AccountId}", S3Key: !Ref ChaveCodigo }
+      Environment:
+        Variables:
+          ALFAB_PROJETO: !Ref Projeto
+          ALFAB_BUCKET: !Sub "${Projeto}-dados-${AWS::AccountId}"
+          ALFAB_GCP_PROJETO: !Ref ProjetoGcp
+          ALFAB_GCP_SEGREDO: !Ref SegredoGcp
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  Pipeline:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub "${Projeto}-pipeline"
+      RoleArn: !Ref PapelExecucao
+      Definition:
+        Comment: Bronze, Silver e Gold em sequencia; qualquer falha avisa e encerra como falha
+        TimeoutSeconds: 3000
+        StartAt: Bronze
+        States:
+          Bronze:
+            Type: Task
+            Resource: !GetAtt Etapa.Arn
+            Parameters: { etapa: bronze, execucao.$: $$.Execution.Name, entrada.$: $$.Execution.Input }
+            ResultPath: $.bronze
+            Retry:
+              # Dado ruim nao melhora tentando de novo; falha de rede ou de servico, sim.
+              - { ErrorEquals: [PipelineBloqueada, ExtracaoInconsistente], MaxAttempts: 0 }
+              - { ErrorEquals: [States.TaskFailed], IntervalSeconds: 20, MaxAttempts: 2, BackoffRate: 2 }
+            Catch:
+              - { ErrorEquals: [States.ALL], ResultPath: $.erro, Next: Avisar }
+            Next: Silver
+          Silver:
+            Type: Task
+            Resource: !GetAtt Etapa.Arn
+            Parameters: { etapa: silver, execucao.$: $$.Execution.Name, entrada.$: $$.Execution.Input }
+            ResultPath: $.silver
+            Retry:
+              - { ErrorEquals: [PipelineBloqueada, ExtracaoInconsistente], MaxAttempts: 0 }
+              - { ErrorEquals: [States.TaskFailed], IntervalSeconds: 20, MaxAttempts: 2, BackoffRate: 2 }
+            Catch:
+              - { ErrorEquals: [States.ALL], ResultPath: $.erro, Next: Avisar }
+            Next: Gold
+          Gold:
+            Type: Task
+            Resource: !GetAtt Etapa.Arn
+            Parameters: { etapa: gold, execucao.$: $$.Execution.Name, entrada.$: $$.Execution.Input }
+            ResultPath: $.gold
+            Retry:
+              - { ErrorEquals: [PipelineBloqueada, ExtracaoInconsistente], MaxAttempts: 0 }
+              - { ErrorEquals: [States.TaskFailed], IntervalSeconds: 20, MaxAttempts: 2, BackoffRate: 2 }
+            Catch:
+              - { ErrorEquals: [States.ALL], ResultPath: $.erro, Next: Avisar }
+            End: true
+          Avisar:
+            Type: Task
+            Resource: arn:aws:states:::sns:publish
+            Parameters:
+              TopicArn: !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${Projeto}-alertas"
+              Subject: Pipeline de alfabetizacao parou
+              Message.$: "States.Format('A pipeline parou. A versao publicada anterior continua no ar. Execucao {}. Erro {}. Detalhe {}', $$.Execution.Name, $.erro.Error, $.erro.Cause)"
+            ResultPath: $.aviso
+            Next: Falhou
+          Falhou:
+            Type: Fail
+            ErrorPath: $.erro.Error
+            CausePath: $.erro.Cause
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  Diario:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub "${Projeto}-diario"
+      State: !Ref EstadoAgendamento
+      ScheduleExpression: !Ref Agendamento
+      ScheduleExpressionTimezone: America/Sao_Paulo
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !Ref Pipeline
+        RoleArn: !Ref PapelExecucao
+        Input: "{}"
+        RetryPolicy: { MaximumRetryAttempts: 3, MaximumEventAgeInSeconds: 3600 }
+
+  # Pega o que o aviso de falha nao pega: agendamento desligado, execucao abortada ou que nunca comecou.
+  AlarmeNaoRodou:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Projeto}-sem-sucesso-em-26h"
+      AlarmDescription: Nenhuma execucao completa da pipeline nas ultimas 26 horas
+      Namespace: AWS/States
+      MetricName: ExecutionsSucceeded
+      Dimensions: [{ Name: StateMachineArn, Value: !Ref Pipeline }]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 26
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${Projeto}-alertas"]
+
+  RegistroExecucoes:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Sub "${Projeto}_ops"
+      TableInput:
+        Name: execucoes
+        TableType: EXTERNAL_TABLE
+        StorageDescriptor:
+          Location: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/ops/execucoes/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: { SerializationLibrary: org.openx.data.jsonserde.JsonSerDe }
+          Columns:
+            - { Name: exec_id, Type: string }
+            - { Name: execucao, Type: string }
+            - { Name: camada, Type: string }
+            - { Name: run_id_bronze, Type: string }
+            - { Name: situacao, Type: string }
+            - { Name: detalhe, Type: string }
+            - { Name: iniciado_em, Type: string }
+            - { Name: segundos, Type: double }
+            - { Name: bytes_lidos, Type: bigint }
+            - { Name: linhas_entrada, Type: bigint }
+            - { Name: linhas_saida, Type: bigint }
+            - { Name: tabelas, Type: "map<string,bigint>" }
+
+  RegistroQualidade:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Sub "${Projeto}_ops"
+      TableInput:
+        Name: qualidade
+        TableType: EXTERNAL_TABLE
+        StorageDescriptor:
+          Location: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/ops/qualidade/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: { SerializationLibrary: org.openx.data.jsonserde.JsonSerDe }
+          Columns:
+            - { Name: exec_id, Type: string }
+            - { Name: camada, Type: string }
+            - { Name: regra, Type: string }
+            - { Name: severidade, Type: string }
+            - { Name: valor, Type: double }
+            - { Name: operador, Type: string }
+            - { Name: limite, Type: double }
+            - { Name: passou, Type: boolean }
+            - { Name: justificativa, Type: string }
+            - { Name: medido_em, Type: string }
+
+Outputs:
+  Pipeline: { Value: !Ref Pipeline }

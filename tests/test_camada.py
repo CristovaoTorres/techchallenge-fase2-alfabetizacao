@@ -7,7 +7,7 @@ from alfab.qualidade import PipelineBloqueada, Regra, decidir
 from test_bronze import S3Falso
 
 ESQUEMA = {"ano": "INTEGER", "rede": "STRING", "proficiencia": "FLOAT"}
-MANIFESTO = {"run_id": "R2", "tabelas": {t: {"run_id_dados": "R1", "esquema": ESQUEMA} for t in bronze.TABELAS}}
+MANIFESTO = {"run_id": "R2", "tabelas": {t: {"run_id_dados": "R1", "esquema": ESQUEMA, "linhas": 10} for t in bronze.TABELAS}}
 
 
 class AthenaFalso:
@@ -17,6 +17,9 @@ class AthenaFalso:
     def executar(self, sql):
         self.comandos.append(sql)
         return {"id": "x", "bytes": 10, "ms": 1}
+
+    def linhas_gravadas(self, qid):
+        return 3
 
     def linhas(self, sql):
         return [{"valor": self.valor}], self.executar(sql)
@@ -83,3 +86,11 @@ def test_as_sete_entidades_sao_usadas_na_silver():
     nomes = {p.stem for p in (camada.SQL / "silver").glob("*.sql")}
     tudo = " ".join(p.read_text(encoding="utf-8") for p in camada.SQL.rglob("*.sql"))
     assert nomes and all("${bronze." + t + "}" in tudo for t in bronze.TABELAS)
+
+
+def test_registro_traz_volume_e_execucao():
+    s3 = S3Falso()
+    camada.construir("silver", AthenaFalso("0"), s3, "b", "alfab", MANIFESTO, "20270102T090000Z", (regra(),), execucao="sfn-1")
+    r = json.loads(s3.objetos["ops/execucoes/20270102T090000Z_silver.json"])
+    assert r["linhas_entrada"] == 10 * len(bronze.TABELAS)
+    assert r["linhas_saida"] == 3 * len(r["tabelas"]) and r["execucao"] == "sfn-1"

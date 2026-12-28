@@ -13,6 +13,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from alfab import registro
+
 DATASET = "basedosdados.br_inep_avaliacao_alfabetizacao"
 TABELAS = (
     "alunos",
@@ -83,8 +85,7 @@ def extrair_tabela(fonte, s3, bucket: str, tabela: str, run_id: str, pasta: Path
     }
 
 
-def executar(fonte, s3, bucket: str, agora: dt.datetime, forcar: bool = False) -> dict:
-    run_id = novo_run_id(agora)
+def _extrair(fonte, s3, bucket: str, run_id: str, forcar: bool) -> dict:
     anterior = ultimo_manifesto(s3, bucket)
     tabelas = {}
     with tempfile.TemporaryDirectory() as pasta:
@@ -111,6 +112,34 @@ def executar(fonte, s3, bucket: str, agora: dt.datetime, forcar: bool = False) -
         IfNoneMatch="*",
     )
     return manifesto
+
+
+def executar(fonte, s3, bucket: str, agora: dt.datetime, forcar: bool = False, execucao: str | None = None) -> dict:
+    """Extrai o que mudou e deixa registro da execução, tenha dado certo ou não."""
+    run_id, inicio = novo_run_id(agora), time.monotonic()
+    r = {
+        "exec_id": run_id, "execucao": execucao, "camada": "bronze", "run_id_bronze": run_id, "situacao": "erro",
+        "detalhe": None, "iniciado_em": agora.isoformat(), "bytes_lidos": 0, "linhas_entrada": None,
+        "linhas_saida": None, "tabelas": {},
+    }
+    try:
+        manifesto = _extrair(fonte, s3, bucket, run_id, forcar)
+        novas = {n: t for n, t in manifesto["tabelas"].items() if t["situacao"] == "extraida"}
+        r.update(
+            situacao="publicada" if novas else "inalterada",
+            tabelas={n: t["linhas"] for n, t in novas.items()},
+            # Linhas existentes na fonte e linhas gravadas nesta execução.
+            linhas_entrada=sum(t["linhas"] for t in manifesto["tabelas"].values()),
+            linhas_saida=sum(t["linhas"] for t in novas.values()),
+            bytes_lidos=sum(t["bytes_origem"] for t in novas.values()),
+        )
+        return manifesto
+    except Exception as e:
+        r["detalhe"] = str(e)[:1000]
+        raise
+    finally:
+        r["segundos"] = round(time.monotonic() - inicio, 1)
+        registro.gravar(s3, bucket, f"ops/execucoes/{run_id}_bronze.json", [r])
 
 
 def credenciais_do_segredo(secrets, nome: str):

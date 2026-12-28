@@ -27,6 +27,10 @@ class Athena:
                 raise ConsultaFalhou(f"passou de {self.limite}s e foi cancelada (consulta {qid})")
             time.sleep(self.espera)
 
+    def linhas_gravadas(self, qid: str) -> int:
+        """Quantas linhas um CREATE TABLE AS gravou."""
+        return self.cliente.get_query_results(QueryExecutionId=qid).get("UpdateCount", 0)
+
     def linhas(self, sql: str) -> tuple[list[dict], dict]:
         medida = self.executar(sql)
         r = self.cliente.get_query_results(QueryExecutionId=medida["id"])["ResultSet"]["Rows"]

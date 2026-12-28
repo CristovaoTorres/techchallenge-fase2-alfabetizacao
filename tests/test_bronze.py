@@ -63,7 +63,8 @@ def test_primeira_carga_extrai_as_sete_tabelas_e_grava_o_manifesto_por_ultimo():
     s3, fonte = S3Falso(), FonteFalsa()
     m = bronze.executar(fonte, s3, "b", T0)
     assert set(m["tabelas"]) == set(bronze.TABELAS) and len(bronze.TABELAS) == 7
-    assert s3.ordem[-1] == f"{bronze.MANIFESTOS}20270102T090000Z.json"
+    dados = [k for k in s3.ordem if k.startswith("bronze/")]
+    assert dados[-1] == f"{bronze.MANIFESTOS}20270102T090000Z.json"
 
 
 def test_fonte_igual_nao_baixa_de_novo_e_aponta_para_a_carga_anterior():
@@ -92,6 +93,8 @@ def test_linha_perdida_interrompe_e_nao_deixa_manifesto():
     with pytest.raises(bronze.ExtracaoInconsistente, match="municipio"):
         bronze.executar(fonte, s3, "b", T0)
     assert manifestos(s3) == []
+    r = json.loads(s3.objetos["ops/execucoes/20270102T090000Z_bronze.json"])
+    assert r["situacao"] == "erro" and "municipio" in r["detalhe"]
 
 
 def test_execucao_nao_sobrescreve_manifesto_existente():

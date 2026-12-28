@@ -5,15 +5,17 @@ Tech Challenge da Fase 2, Pós-Tech AI Scientist (FIAP). **Em construção.**
 | Parte | Situação |
 |---|---|
 | Infraestrutura base (`infra/base.yaml`) | Implantada |
-| Bronze: extração do BigQuery para o S3 | Funcionando, execução manual |
-| Silver: 6 tabelas, contando a quarentena, e 14 regras de qualidade | Funcionando, execução manual |
-| Gold: 5 tabelas e 10 regras de qualidade | Funcionando, execução manual |
-| Falha demonstrada com dado estragado ([evidência](docs/evidencias/demo_falha_silver.txt)) | Feita na Silver |
-| Streaming, orquestração e alertas | A fazer |
+| Bronze: extração do BigQuery para o S3 | Funcionando |
+| Silver: 6 tabelas, contando a quarentena, e 14 regras de qualidade | Funcionando |
+| Gold: 5 tabelas e 10 regras de qualidade | Funcionando |
+| Falha demonstrada com dado estragado ([evidência](docs/evidencias/demo_falha_silver.txt)) | Feita pela orquestração, com alerta |
+| Orquestração, agendamento diário, registros e alertas ([operação](docs/operacao.md)) | Funcionando |
+| Streaming | A fazer |
 
 - [Proposta de arquitetura](PROPOSTA_ARQUITETURA.md)
 - [Investigação dos dados](docs/investigacao_dados.md)
 - [Camada Gold](docs/gold.md)
+- [Operação e monitoramento](docs/operacao.md)
 - [Custo do streaming](docs/finops/streaming_comparacao.md)
 
 ## Como rodar
@@ -31,12 +33,14 @@ aws cloudformation deploy --stack-name alfab-base --template-file infra/base.yam
 
 cp .env.example .env               # preencha os valores
 set -a; source .env; set +a
-PYTHONPATH=src python -m alfab.bronze
-PYTHONPATH=src python -m alfab.camada silver
-PYTHONPATH=src python -m alfab.camada gold
+python scripts/implantar.py                   # Lambda, Step Functions, agendamento diário e alarme
 PYTHONPATH=src python scripts/demo_falha.py   # opcional: mostra a pipeline bloqueando dado ruim
 ```
 
+Para rodar uma etapa sem a orquestração: `PYTHONPATH=src python -m alfab.bronze`, depois `python -m alfab.camada silver` e `python -m alfab.camada gold`.
+
+A implantação usa o papel `LabRole` do AWS Academy. Em outra conta, informe o papel em `ALFAB_PAPEL`.
+
 A extração lê a conta de serviço do Google no AWS Secrets Manager, no segredo indicado em `ALFAB_GCP_SEGREDO`. Ela precisa só do papel `roles/bigquery.readSessionUser`.
 
-A Silver é criada ao lado da versão atual. As regras (`src/alfab/qualidade.py`) são medidas e gravadas em `ops/qualidade/`; se uma regra bloqueante falha, o comando termina com código 2 e a versão anterior continua publicada.
+A Silver é criada ao lado da versão atual. As regras (`src/alfab/qualidade.py`) são medidas e gravadas em `ops/qualidade/`; se uma regra bloqueante falha, a pipeline para, avisa e a versão anterior continua publicada.

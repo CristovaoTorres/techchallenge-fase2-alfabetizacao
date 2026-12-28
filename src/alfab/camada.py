@@ -5,7 +5,6 @@
 """
 import argparse
 import datetime as dt
-import json
 import os
 import re
 import sys
@@ -13,10 +12,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from alfab import bronze, qualidade
+from alfab import bronze, qualidade, registro as ops
 from alfab.athena import Athena
 
-SQL = Path(__file__).resolve().parents[2] / "sql"
+# No repositório, sql/ fica ao lado de src/; na Lambda, ao lado do pacote.
+SQL = next(p / "sql" for p in Path(__file__).resolve().parents if (p / "sql").is_dir())
 TIPOS = {"INTEGER": "bigint", "FLOAT": "double", "STRING": "string"}
 CAMADAS = {"silver": qualidade.SILVER, "gold": qualidade.GOLD}
 
@@ -82,18 +82,28 @@ def medir(athena, ctx: Contexto, camada: str, regras) -> tuple[list[dict], int]:
     return [p[0] for p in pares], sum(p[1] for p in pares)
 
 
-def _gravar(s3, bucket: str, chave: str, linhas: list[dict]) -> None:
-    corpo = "\n".join(json.dumps(x, ensure_ascii=False) for x in linhas)
-    s3.put_object(Bucket=bucket, Key=chave, Body=corpo.encode(), ContentType="application/x-ndjson")
+def contar_entrada(athena, ctx: Contexto, consultas: dict[str, str]) -> int:
+    """Linhas das tabelas de origem que a camada lê, cada tabela contada uma vez."""
+    texto = " ".join(consultas.values())
+    while "${comum." in texto:
+        texto = re.sub(r"\$\{comum\.(\w+)\}", lambda m: (SQL / "comum" / f"{m.group(1)}.sql").read_text(encoding="utf-8"), texto)
+    origens = {m for m in re.findall(r"\$\{(\w+)\.(\w+)\}", texto) if m[1] not in ctx.em_construcao.get(m[0], ())}
+    total = sum(ctx.manifesto["tabelas"][n]["linhas"] for c, n in origens if c == "bronze")
+    outras = [f"(SELECT COUNT(*) FROM {ctx.projeto}_{c}.{n})" for c, n in sorted(origens) if c != "bronze"]
+    if outras:
+        total += int(athena.linhas(f"SELECT {' + '.join(outras)} AS valor")[0][0]["valor"])
+    return total
 
 
-def construir(camada: str, athena, s3, bucket: str, projeto: str, manifesto: dict, exec_id: str, regras=None) -> dict:
+def construir(camada: str, athena, s3, bucket: str, projeto: str, manifesto: dict, exec_id: str, regras=None,
+              execucao: str | None = None) -> dict:
     regras = CAMADAS[camada] if regras is None else regras
     consultas = {p.stem: p.read_text(encoding="utf-8") for p in sorted((SQL / camada).glob("*.sql"))}
     ctx = Contexto(projeto, exec_id, manifesto, {camada: set(consultas)})
     registro = {
-        "exec_id": exec_id, "camada": camada, "run_id_bronze": manifesto["run_id"], "situacao": "erro", "detalhe": None,
+        "exec_id": exec_id, "execucao": execucao, "camada": camada, "run_id_bronze": manifesto["run_id"], "situacao": "erro", "detalhe": None,
         "iniciado_em": dt.datetime.now(dt.timezone.utc).isoformat(), "bytes_lidos": 0,
+        "linhas_entrada": None, "linhas_saida": None, "tabelas": {},
     }
     inicio = time.monotonic()
     try:
@@ -105,10 +115,13 @@ def construir(camada: str, athena, s3, bucket: str, projeto: str, manifesto: dic
 
                 list(ex.map(registrar, manifesto["tabelas"].items()))
             medidas = list(ex.map(lambda i: athena.executar(ctas(ctx, bucket, camada, *i)), consultas.items()))
+            registro["tabelas"] = dict(zip(consultas, ex.map(lambda m: athena.linhas_gravadas(m["id"]), medidas)))
+        registro["linhas_entrada"] = contar_entrada(athena, ctx, consultas)
+        registro["linhas_saida"] = sum(registro["tabelas"].values())
         registro["bytes_lidos"] += sum(m["bytes"] for m in medidas)
         resultados, lidos = medir(athena, ctx, camada, regras)
         registro["bytes_lidos"] += lidos
-        _gravar(s3, bucket, f"ops/qualidade/{exec_id}_{camada}.json", resultados)
+        ops.gravar(s3, bucket, f"ops/qualidade/{exec_id}_{camada}.json", resultados)
         registro["resultados"] = resultados
         qualidade.decidir(regras, resultados)
         for nome in consultas:
@@ -122,7 +135,7 @@ def construir(camada: str, athena, s3, bucket: str, projeto: str, manifesto: dic
         raise
     finally:
         registro["segundos"] = round(time.monotonic() - inicio, 1)
-        _gravar(s3, bucket, f"ops/execucoes/{exec_id}_{camada}.json", [{k: v for k, v in registro.items() if k != "resultados"}])
+        ops.gravar(s3, bucket, f"ops/execucoes/{exec_id}_{camada}.json", [{k: v for k, v in registro.items() if k != "resultados"}])
     return registro
 
 
