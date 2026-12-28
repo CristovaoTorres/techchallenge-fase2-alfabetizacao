@@ -31,6 +31,18 @@ Views em `alfab_gold`, publicadas só depois que as regras bloqueantes passam. O
 | 2024 | 2.788 | 2.444 | 216 | 53,3% |
 | 2025 | 3.852 | 1.483 | 165 | 72,2% |
 
+Por região, em 2025, entre os municípios que têm meta:
+
+| Região | Atingiram |
+|---|---|
+| Centro-Oeste | 91,4% |
+| Nordeste | 78,6% |
+| Norte | 70,1% |
+| Sudeste | 70,1% |
+| Sul | 57,5% |
+
+Cada município tem a própria meta. A tabela mostra quem cumpriu a sua, e não onde se alfabetiza mais.
+
 Erros de método que a validação cruzada expõe, no Brasil em 2024 (oficial: 59,2):
 
 | Método | Taxa |
