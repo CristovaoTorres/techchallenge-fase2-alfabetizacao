@@ -7,6 +7,7 @@ __pycache__/
 
 # Credenciais e configuração local
 .env
+chave*.json
 *.pem
 *credentials*.json
 *service-account*.json
