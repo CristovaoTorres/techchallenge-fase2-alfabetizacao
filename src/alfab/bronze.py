@@ -16,21 +16,24 @@ from pathlib import Path
 from alfab import registro
 
 DATASET = "basedosdados.br_inep_avaliacao_alfabetizacao"
-TABELAS = (
-    "alunos",
-    "municipio",
-    "uf",
-    "meta_alfabetizacao_brasil",
-    "meta_alfabetizacao_uf",
-    "meta_alfabetizacao_municipio",
-    "dicionario",
-)
+TABELAS = {
+    nome: f"{DATASET}.{nome}"
+    for nome in ("alunos", "municipio", "uf", "meta_alfabetizacao_brasil", "meta_alfabetizacao_uf",
+                 "meta_alfabetizacao_municipio", "dicionario")
+}
+# Cadastro oficial: nome, UF e região de cada código, e a lista dos municípios que existem.
+TABELAS["diretorio_municipio"] = "basedosdados.br_bd_diretorios_brasil.municipio"
+QUEDA_MAXIMA = 0.20
 PREFIXO = "bronze"
 MANIFESTOS = f"{PREFIXO}/_manifestos/"
 
 
 class ExtracaoInconsistente(RuntimeError):
     """O arquivo gravado não corresponde à tabela de origem."""
+
+
+class ContratoQuebrado(RuntimeError):
+    """A fonte mudou de formato ou encolheu demais. Depois de conferir, use a opção forcar para aceitar."""
 
 
 def novo_run_id(agora: dt.datetime) -> str:
@@ -42,6 +45,17 @@ def precisa_extrair(anterior: dict | None, modificada_em: str, linhas: int) -> b
     if anterior is None:
         return True
     return anterior["fonte_modificada_em"] != modificada_em or anterior["linhas"] != linhas
+
+
+def conferir_contrato(tabela: str, anterior: dict | None, info: dict) -> None:
+    """Barra mudança da fonte que quebraria as camadas seguintes. Coluna nova não quebra nada e passa."""
+    if anterior is None:
+        return
+    mudou = {c: (t, info["esquema"].get(c)) for c, t in anterior["esquema"].items() if info["esquema"].get(c) != t}
+    if mudou:
+        raise ContratoQuebrado(f"{tabela}: colunas removidas ou com outro tipo {mudou}")
+    if info["linhas"] < anterior["linhas"] * (1 - QUEDA_MAXIMA):
+        raise ContratoQuebrado(f"{tabela}: a fonte caiu de {anterior['linhas']} para {info['linhas']} linhas")
 
 
 def ultimo_manifesto(s3, bucket: str) -> dict | None:
@@ -92,6 +106,8 @@ def _extrair(fonte, s3, bucket: str, run_id: str, forcar: bool) -> dict:
         for tabela in TABELAS:
             info = fonte.descrever(tabela)
             previa = anterior["tabelas"].get(tabela) if anterior else None
+            if not forcar:
+                conferir_contrato(tabela, previa, info)
             if forcar or precisa_extrair(previa, info["modificada_em"], info["linhas"]):
                 tabelas[tabela] = extrair_tabela(fonte, s3, bucket, tabela, run_id, Path(pasta))
             else:
@@ -160,7 +176,7 @@ class FonteBigQuery:
         self.leitura = bigquery_storage.BigQueryReadClient(credentials=credenciais)
 
     def descrever(self, tabela: str) -> dict:
-        t = self.cliente.get_table(f"{DATASET}.{tabela}")
+        t = self.cliente.get_table(TABELAS[tabela])
         return {
             "linhas": t.num_rows,
             "bytes": t.num_bytes,
@@ -173,7 +189,7 @@ class FonteBigQuery:
         import pyarrow as pa
         import pyarrow.parquet as pq
 
-        linhas = self.cliente.list_rows(f"{DATASET}.{tabela}")
+        linhas = self.cliente.list_rows(TABELAS[tabela])
         escritor, total = None, 0
         for lote in linhas.to_arrow_iterable(bqstorage_client=self.leitura):
             if escritor is None:

@@ -3,7 +3,7 @@ SELECT
     a.id_aluno,
     a.id_escola,
     a.id_municipio,
-    u.sigla_uf,
+    g.sigla_uf,
     a.serie,
     a.caderno,
     a.rede AS rede_codigo,
@@ -20,10 +20,12 @@ SELECT
         WHEN a.id_municipio IS NULL AND a.rede IS NULL THEN 'sem_municipio_e_rede'
         WHEN a.id_municipio IS NULL THEN 'sem_municipio'
         WHEN a.rede IS NULL THEN 'sem_rede'
-        WHEN u.sigla_uf IS NULL OR NOT regexp_like(a.id_municipio, '^[0-9]{7}$') THEN 'municipio_invalido'
+        WHEN g.id_municipio IS NULL THEN 'municipio_inexistente'
+        WHEN COALESCE(a.presenca, '') NOT IN ('0', '1') OR COALESCE(a.preenchimento_caderno, '') NOT IN ('0', '1')
+            THEN 'presenca_desconhecida'
     END AS motivo,
     a.ano
 FROM ${bronze.alunos} a
-LEFT JOIN ${comum.uf} u ON u.cod_uf = substr(a.id_municipio, 1, 2)
+LEFT JOIN ${bronze.diretorio_municipio} g ON g.id_municipio = a.id_municipio
 LEFT JOIN ${bronze.dicionario} d
     ON d.id_tabela = 'alunos' AND d.nome_coluna = 'rede' AND d.chave = a.rede

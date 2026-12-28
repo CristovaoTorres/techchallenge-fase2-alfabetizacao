@@ -66,3 +66,15 @@ As metas do Brasil e das UFs publicadas em 2025 diferem das anteriores em até 0
 A tabela `uf` informa 63,18; a tabela de metas informa 59,0. O recálculo pelos microdados dá 63,18.
 
 **Regra:** usar 63,18. A origem do 59,0 não foi identificada. Com qualquer um dos dois valores, SC não atinge a meta de 67,4.
+
+## 8. Presentes sem prova
+
+Em três anos, 4.501 alunos constam como presentes, mas com a prova não preenchida: 249 em 2023, 936 em 2024 e 3.316 em 2025. Nenhum tem nota.
+
+**Regra:** ficam fora da taxa, como os ausentes. Uma regra informativa acompanha a quantidade, que cresceu a cada ano.
+
+## 9. Taxa municipal de 2023 com dois valores
+
+Em 186 municípios, a taxa de 2023 na tabela de metas difere da tabela `municipio` em mais de 0,05 p.p., chegando a 36,07 p.p. Em outros 70, a tabela de metas não traz a taxa. Em 2024 as duas são iguais.
+
+**Regra:** usar a tabela `municipio`. A causa da diferença não foi identificada.

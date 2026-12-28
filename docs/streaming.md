@@ -27,9 +27,9 @@ A Gold é uma view: assim que o arquivo é gravado, a consulta seguinte já o in
 |---|---|---|
 | Frequência | Uma vez por dia | Contínua, em micro-lotes de até 200 eventos ou 2 segundos |
 | Latência medida | 71 s de processamento, mais a espera até a próxima execução | Mediana de 1,1 s e máxima de 4,9 s até o início da gravação |
-| O que processa | Refaz Silver e Gold por inteiro | Só os eventos novos |
-| Garantia | Cada execução publica tudo ou nada | Pelo menos uma vez; repetidos são removidos na leitura |
-| Dado ruim | Para a publicação inteira | Vai para a quarentena, e o fluxo continua |
+| O que processa | Refaz Silver e Gold por inteiro | O consumidor grava só os eventos novos; as views recalculam o parcial a cada consulta |
+| Garantia | Regra bloqueante reprovada impede a publicação da camada; as views são trocadas uma a uma, sem transação | Pelo menos uma vez; repetidos são removidos na leitura |
+| Dado ruim | Linha ruim isolada vai para a quarentena; acima do limite, a camada não é publicada | Vai para a quarentena, e o fluxo continua |
 | Quando faz sentido | Resultados oficiais, publicados uma vez por ano | Acompanhar uma aplicação de prova enquanto ela acontece |
 
 Os dados oficiais mudam raramente, então o lote bastaria para eles. O streaming existe para o cenário simulado.
@@ -57,7 +57,7 @@ Saída completa em [evidencias/streaming.txt](evidencias/streaming.txt).
 
 A conferência, incluindo a própria consulta, terminou 6,8 s depois do último envio.
 
-`alfab_ops.streaming` registra volume e latência de cada lote. A latência máxima ali foi 13,3 s, e não 4,9 s, porque inclui os eventos reenviados de propósito, que mantêm a data de produção original. A medida de 4,9 s considera só a primeira entrega de cada evento.
+`alfab_ops.streaming` registra volume e latência de cada lote. A latência máxima ali foi 13,3 s, e não 4,9 s, por dois motivos: inclui os eventos reenviados de propósito, que mantêm a data de produção original, e mede até o fim da gravação. A medida de 4,9 s considera a primeira entrega de cada evento, até o início da gravação.
 
 ## Ligar e desligar
 
@@ -72,5 +72,5 @@ python scripts/implantar.py --streaming desligado
 ## Limitações
 
 - Cada micro-lote gera arquivos pequenos. Com volume real, seria preciso compactá-los.
-- A lista de municípios válidos é lida quando a Lambda inicia; um município novo só é aceito depois que ela reinicia.
+- A lista de municípios válidos é lida quando a Lambda inicia; um município novo no cadastro só é aceito depois que ela reinicia.
 - Ainda não há reprocessamento da quarentena.

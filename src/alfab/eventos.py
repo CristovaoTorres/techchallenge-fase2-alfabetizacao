@@ -94,7 +94,7 @@ def processar(registros: list[dict], municipios: set[str], s3, bucket: str, agor
 
 
 def carregar_municipios(athena, projeto: str) -> set[str]:
-    sql = f"SELECT array_join(array_agg(DISTINCT id_municipio), ',') AS ids FROM {projeto}_silver.indicador_municipio"
+    sql = f"SELECT array_join(array_agg(DISTINCT id_municipio), ',') AS ids FROM {projeto}_silver.municipio"
     ids = athena.linhas(sql)[0][0]["ids"]
     if not ids:
         raise RuntimeError("a Silver não tem municípios; rode a pipeline antes do streaming")

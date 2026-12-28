@@ -37,11 +37,12 @@ Erros de método que a validação cruzada expõe, no Brasil em 2024 (oficial: 5
 |---|---|
 | Com peso, só avaliados (o correto) | 59,20 |
 | Sem peso | 59,78 |
-| Com os ausentes no denominador | 52,21 |
+| Sem peso e com os ausentes no denominador | 52,21 |
 
 ## Base da Fase 3
 
-- Alvos: `alvo_taxa` e `alvo_atingiu_meta`. Atributos `ant_*` são do ano anterior; uma regra bloqueante confere isso.
+- Alvos: `alvo_taxa` e `alvo_atingiu_meta`. Atributos `ant_*` são do ano anterior. Uma regra bloqueante confere a taxa anterior, e um teste reprova qualquer coluna sem papel declarado no nome.
+- **Um alvo nunca pode ser atributo do outro:** `alvo_taxa` junto de `meta_ano_alvo` revela `alvo_atingiu_meta`.
 - São 5.448 linhas para 2024 e 5.500 para 2025.
 - `ant_proporcao_nivel_*` é nulo em todo o ano-alvo de 2024, porque a fonte só traz os níveis a partir de 2024.
 - Só há dois anos-alvo. O teste mais honesto é treinar em 2024 e avaliar em 2025.

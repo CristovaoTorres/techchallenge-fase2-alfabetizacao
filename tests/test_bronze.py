@@ -44,25 +44,26 @@ class FonteFalsa:
     def __init__(self):
         self.modificada = {t: "v1" for t in bronze.TABELAS}
         self.perder_linha_em = None
+        self.linhas, self.esquema = 10, {"ano": "INTEGER"}
         self.baixadas = []
 
     def descrever(self, tabela):
-        return {"linhas": 10, "bytes": 100, "modificada_em": self.modificada[tabela], "esquema": {"ano": "INTEGER"}}
+        return {"linhas": self.linhas, "bytes": 100, "modificada_em": self.modificada[tabela], "esquema": self.esquema}
 
     def baixar(self, tabela, destino):
         self.baixadas.append(tabela)
         destino.write_bytes(f"{tabela}-{self.modificada[tabela]}".encode())
-        return 9 if tabela == self.perder_linha_em else 10
+        return 9 if tabela == self.perder_linha_em else self.linhas
 
 
 def manifestos(s3):
     return [k for k in s3.objetos if k.startswith(bronze.MANIFESTOS)]
 
 
-def test_primeira_carga_extrai_as_sete_tabelas_e_grava_o_manifesto_por_ultimo():
+def test_primeira_carga_extrai_todas_as_tabelas_e_grava_o_manifesto_por_ultimo():
     s3, fonte = S3Falso(), FonteFalsa()
     m = bronze.executar(fonte, s3, "b", T0)
-    assert set(m["tabelas"]) == set(bronze.TABELAS) and len(bronze.TABELAS) == 7
+    assert set(m["tabelas"]) == set(bronze.TABELAS) and len(bronze.TABELAS) == 8
     dados = [k for k in s3.ordem if k.startswith("bronze/")]
     assert dados[-1] == f"{bronze.MANIFESTOS}20270102T090000Z.json"
 
@@ -104,3 +105,21 @@ def test_execucao_nao_sobrescreve_manifesto_existente():
     with pytest.raises(RuntimeError, match="PreconditionFailed"):
         bronze.executar(fonte, s3, "b", T0)
     assert s3.objetos[manifestos(s3)[0]] == original and json.loads(original)
+
+
+@pytest.mark.parametrize("linhas, esquema", [(7, {"ano": "INTEGER"}), (10, {"ano": "STRING"}), (10, {"outra": "INTEGER"})])
+def test_fonte_que_encolhe_ou_muda_coluna_e_barrada_ate_alguem_forcar(linhas, esquema):
+    s3, fonte = S3Falso(), FonteFalsa()
+    bronze.executar(fonte, s3, "b", T0)
+    fonte.linhas, fonte.esquema = linhas, esquema
+    with pytest.raises(bronze.ContratoQuebrado):
+        bronze.executar(fonte, s3, "b", T0 + dt.timedelta(days=1))
+    assert len(manifestos(s3)) == 1
+    assert bronze.executar(fonte, s3, "b", T0 + dt.timedelta(days=2), forcar=True)
+
+
+def test_coluna_nova_na_fonte_nao_barra():
+    s3, fonte = S3Falso(), FonteFalsa()
+    bronze.executar(fonte, s3, "b", T0)
+    fonte.esquema = {"ano": "INTEGER", "nova": "STRING"}
+    assert bronze.executar(fonte, s3, "b", T0 + dt.timedelta(days=1))

@@ -1,5 +1,6 @@
 -- As três tabelas de metas em um formato só. A rede vem em texto e recebe
--- o código usado nos indicadores: Municipal = 3, Pública = 5.
+-- o código usado nos indicadores: Municipal = 3, Pública = 5. O dicionário não cobre estas tabelas,
+-- e nele "Pública" pode ser 5 ou 6; a 5 é a que reproduz as taxas publicadas. Uma regra confere a tradução.
 SELECT
     p.*,
     CASE p.rede WHEN 'Municipal' THEN '3' WHEN 'Pública' THEN '5' ELSE 'desconhecida' END AS rede_codigo

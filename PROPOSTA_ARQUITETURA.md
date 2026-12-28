@@ -1,6 +1,6 @@
 # Fase 2: proposta de arquitetura
 
-**Status:** proposta para o grupo aprovar. A infraestrutura base e a Bronze já funcionam no Learner Lab; o restante ainda não foi construído.
+**Status:** registro da proposta inicial. O desenho foi construído e testado no mesmo dia; o estado atual está no [README](README.md). Falta a confirmação do grupo.
 **Entrega:** 19/01/2027. **Data desta versão:** 28/12/2026.
 
 ## 1. Decisão pedida ao grupo
@@ -26,13 +26,13 @@ S3 Bronze  -->  Silver  -->  Gold em teste  --[regras]-->  Gold publicada
                    |                                         +--> Parquet para a Fase 3
                    +--> quarentena
                                     
-Eventos simulados --> Kinesis --> Lambda --> Bronze de eventos --> Gold de eventos
+Eventos simulados --> Kinesis --> Lambda --> Bronze --> Silver --> Gold de eventos
                                     +--> quarentena de eventos inválidos
 ```
 
 | Parte | Serviço | Motivo |
 |---|---|---|
-| Extração | Lambda ou Glue Python Shell | Decidir medindo o tempo com a tabela de alunos (423 MB) |
+| Extração | Lambda | A carga completa leva 24 s e usa até 691 MB de memória, bem abaixo dos limites do serviço |
 | Armazenamento | S3 em Parquet comprimido | Barato e pago por uso |
 | Transformação | SQL no Athena | O volume é pequeno; Spark não se justifica |
 | Streaming | Kinesis + Lambda | É o serviço da AWS mais próximo do Kafka estudado na ETL 2 (ver abaixo) |
@@ -54,7 +54,7 @@ Eventos simulados --> Kinesis --> Lambda --> Bronze de eventos --> Gold de event
 | Chave da mensagem | Partition key |
 | Offset | Sequence number |
 | Retenção e releitura | Retenção de 24 h por padrão, com releitura |
-| Entrega pelo menos uma vez | Igual; nós removemos os duplicados |
+| Entrega pelo menos uma vez (o Kafka também oferece exatamente uma vez, com transações) | Pelo menos uma vez; nós removemos os duplicados |
 
 Custo: US$ 0,015 por hora com 1 shard, ou US$ 10,95 por mês ligado o tempo todo (preço oficial da AWS). Criamos e testamos um stream no laboratório em 28/12/2026. Comparação completa em [docs/finops/streaming_comparacao.md](docs/finops/streaming_comparacao.md).
 
@@ -83,7 +83,7 @@ Em 2023, os microdados não têm SP, AC, DF nem RR. A falta de SP explica cerca 
 ## 4. Como queremos nos destacar
 
 - Agendamento ligado por vários dias, com histórico.
-- Latência medida da criação do evento até a Gold.
+- Latência medida da criação do evento até a gravação, com a chegada à Gold conferida por consulta.
 - Gold validada antes de publicar, com falha demonstrada e a Gold anterior intacta.
 - Quarentena reprocessada.
 - Teste em clone limpo, feito por quem não escreveu o código.

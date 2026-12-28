@@ -2,7 +2,9 @@
 SELECT
     r.nivel,
     r.id_local,
+    CASE r.nivel WHEN 'municipio' THEN g.nome WHEN 'uf' THEN u.nome_uf ELSE 'Brasil' END AS nome_local,
     r.sigla_uf,
+    u.regiao,
     r.ano,
     r.rede_codigo,
     r.taxa,
@@ -24,6 +26,7 @@ SELECT
         AS depende_da_publicacao,
     f.meta AS meta_2030,
     r.taxa - f.meta AS distancia_meta_2030_pp,
+    -- Cenário: quanto subiria por ano em ritmo constante. Não é previsão.
     CASE WHEN r.taxa < f.meta THEN (f.meta - r.taxa) / (2030 - r.ano) ELSE CASE WHEN f.meta IS NOT NULL THEN 0 END END
         AS ritmo_anual_necessario_pp,
     -- Cenário aspiracional (100% das crianças). Não é a meta pactuada.
@@ -34,3 +37,5 @@ LEFT JOIN ${comum.meta_pactuada} m
     ON m.nivel = r.nivel AND m.id_local = r.id_local AND m.rede_codigo = r.rede_codigo AND m.ano_meta = r.ano
 LEFT JOIN ${comum.meta_pactuada} f
     ON f.nivel = r.nivel AND f.id_local = r.id_local AND f.rede_codigo = r.rede_codigo AND f.ano_meta = 2030
+LEFT JOIN ${silver.municipio} g ON r.nivel = 'municipio' AND g.id_municipio = r.id_local
+LEFT JOIN (SELECT DISTINCT sigla_uf, nome_uf, regiao FROM ${silver.municipio}) u ON u.sigla_uf = r.sigla_uf

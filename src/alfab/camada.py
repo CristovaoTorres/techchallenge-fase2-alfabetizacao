@@ -1,7 +1,7 @@
 """Constrói uma camada com publicação segura.
 
 1. Cria as tabelas novas ao lado das atuais. 2. Mede e grava as regras.
-3. Só então aponta as views para elas. Se algo falha, a versão anterior continua publicada.
+3. Só então aponta as views para elas, uma a uma. Se uma regra bloqueante falha, nenhuma é trocada.
 """
 import argparse
 import datetime as dt
@@ -17,7 +17,7 @@ from alfab.athena import Athena
 
 # No repositório, sql/ fica ao lado de src/; na Lambda, ao lado do pacote.
 SQL = next(p / "sql" for p in Path(__file__).resolve().parents if (p / "sql").is_dir())
-TIPOS = {"INTEGER": "bigint", "FLOAT": "double", "STRING": "string"}
+TIPOS = {"INTEGER": "bigint", "FLOAT": "double", "STRING": "string", "GEOGRAPHY": "string"}
 CAMADAS = {"silver": qualidade.SILVER, "gold": qualidade.GOLD}
 
 

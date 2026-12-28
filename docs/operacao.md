@@ -5,8 +5,8 @@
 EventBridge Scheduler (todo dia, 6h de Brasília) → Step Functions `alfab-pipeline` → Lambda `alfab-etapa`, uma chamada por camada: Bronze, Silver e Gold.
 
 - **Erro de rede ou de serviço:** a etapa é tentada mais 2 vezes.
-- **Dado reprovado:** não há nova tentativa, porque repetir não conserta o dado.
-- **Nos dois casos, se a falha persistir:** aviso no SNS e execução encerrada como falha. A versão publicada antes continua disponível.
+- **Dado reprovado ou fonte com formato diferente:** não há nova tentativa, porque repetir não conserta o dado.
+- **Nos dois casos, se a falha persistir:** aviso no SNS e execução encerrada como falha. Se a causa for uma regra reprovada, a versão publicada antes continua disponível.
 
 ## Quem descobre um problema, e em quanto tempo
 
@@ -29,11 +29,11 @@ Um arquivo novo por etapa em `ops/`, nunca sobrescrito, consultável no Athena:
 
 Execução `completa-2`, com extração forçada das 7 tabelas. Total: 71 s.
 
-| Etapa | Duração | Linhas de entrada | Linhas de saída | Bytes lidos |
+| Etapa | Duração | Linhas de entrada | Linhas de saída | Bytes |
 |---|---|---|---|---|
-| Bronze | 24,0 s | 6.138.097 | 6.138.097 | 427,8 MB (BigQuery) |
-| Silver | 29,5 s | 6.138.097 | 6.213.586 | 324,3 MB (Athena) |
-| Gold | 13,8 s | 6.212.958 | 79.823 | 71,2 MB (Athena) |
+| Bronze | 24,0 s | 6.138.097 | 6.138.097 | 427,8 MB (tamanho das tabelas no BigQuery) |
+| Silver | 29,5 s | 6.138.097 | 6.213.586 | 324,3 MB lidos (Athena) |
+| Gold | 13,8 s | 6.212.958 | 79.823 | 71,2 MB lidos (Athena) |
 
 A Silver tem mais linhas que a Bronze porque as metas passam de uma coluna por ano para uma linha por ano. Os alunos se conservam: 6.090.163 na tabela e 628 na quarentena, 6.090.791 no total.
 
@@ -45,7 +45,14 @@ A Lambda usou no máximo 691 MB dos 3.008 MB configurados. A memória também de
 
 `primeira-completa` falhou nas três tentativas da Bronze porque o pacote da Lambda estava sem uma biblioteca do pyarrow. A pipeline avisou e parou antes da Silver. A correção está em `scripts/implantar.py`, e as três tentativas continuam em `alfab_ops.execucoes`.
 
+## Fonte que muda
+
+A Bronze compara cada tabela com a carga anterior e para se uma coluna sumir, mudar de tipo ou se a tabela perder mais de 20% das linhas. Coluna nova passa. Depois de conferir a mudança, aceite-a iniciando a execução com `{"forcar": true}`.
+
 ## Limitações
+
+- As views são trocadas uma a uma, e o Athena não oferece transação para isso. Um erro de serviço no meio da troca deixaria versões misturadas até a nova tentativa, que refaz a camada inteira.
+- A Silver é publicada antes da Gold. Se só a Gold for reprovada, a Silver nova convive com a Gold anterior.
 
 - Cada execução cria tabelas novas de Silver e Gold e não apaga as antigas. É histórico útil, mas falta definir por quanto tempo guardar.
 - Ainda não foi comprovado que o agendamento roda com a sessão do Learner Lab encerrada.

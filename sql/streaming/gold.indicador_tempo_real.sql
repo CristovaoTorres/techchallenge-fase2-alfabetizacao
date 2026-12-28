@@ -4,6 +4,8 @@ SELECT
     e.origem,
     e.ano,
     e.id_municipio,
+    MAX(g.nome) AS nome_municipio,
+    MAX(g.sigla_uf) AS sigla_uf,
     e.rede_codigo,
     COUNT(*) AS alunos,
     count_if(e.avaliado) AS avaliados,
@@ -22,4 +24,5 @@ LEFT JOIN (
 ) o ON o.id_local = e.id_municipio AND o.rede_codigo = e.rede_codigo
 LEFT JOIN ${comum.meta_pactuada} m
     ON m.nivel = 'municipio' AND m.id_local = e.id_municipio AND m.rede_codigo = e.rede_codigo AND m.ano_meta = e.ano
-GROUP BY 1, 2, 3, 4
+LEFT JOIN ${silver.municipio} g ON g.id_municipio = e.id_municipio
+GROUP BY e.origem, e.ano, e.id_municipio, e.rede_codigo

@@ -1,5 +1,6 @@
 -- Base da Fase 3: prever o resultado do município em ano_alvo só com o que já se sabia antes dele.
--- alvo_*: o que se quer prever. ant_*: medido no ano anterior. meta_ano_alvo é pactuada com antecedência.
+-- alvo_*: o que se quer prever; um alvo nunca pode ser atributo do outro (alvo_taxa e a meta revelam alvo_atingiu_meta).
+-- ant_*: medido no ano anterior. meta_ano_alvo é pactuada com antecedência.
 WITH aluno AS (
     SELECT
         ano, id_municipio,
@@ -16,6 +17,8 @@ WITH aluno AS (
 SELECT
     alvo.id_municipio,
     alvo.sigla_uf,
+    g.regiao,
+    g.capital,
     alvo.ano AS ano_alvo,
     alvo.ano - 1 AS ano_atributos,
     alvo.taxa_alfabetizacao AS alvo_taxa,
@@ -48,4 +51,5 @@ LEFT JOIN aluno a ON a.id_municipio = alvo.id_municipio AND a.ano = alvo.ano - 1
 LEFT JOIN ${comum.resultado_oficial} u ON u.nivel = 'uf' AND u.id_local = alvo.sigla_uf AND u.ano = alvo.ano - 1
 LEFT JOIN ${comum.meta_pactuada} m
     ON m.nivel = 'municipio' AND m.id_local = alvo.id_municipio AND m.rede_codigo = '3' AND m.ano_meta = alvo.ano
+LEFT JOIN ${silver.municipio} g ON g.id_municipio = alvo.id_municipio
 WHERE alvo.rede_codigo = '3' AND alvo.ano >= 2024

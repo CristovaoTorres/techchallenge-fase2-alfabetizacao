@@ -35,6 +35,12 @@ def _repetidas(tabela: str, chave: str) -> str:
     return f"SELECT COUNT(*) AS valor FROM (SELECT 1 FROM {tabela} GROUP BY {chave} HAVING COUNT(*) > 1)"
 
 
+def _match(tabela: str, coluna: str, filtro: str, grupo: str) -> str:
+    """Pior percentual, entre os grupos, de linhas que encontraram par no join que traz a coluna."""
+    return (f"SELECT MIN(pct) AS valor FROM (SELECT 100.0 * COUNT({coluna}) / COUNT(*) AS pct FROM {tabela} "
+            f"WHERE {filtro} GROUP BY {grupo})")
+
+
 SILVER = (
     Regra("aluno_conservacao", "bloqueante", "<=", 0,
           "Toda linha da Bronze precisa estar na Silver ou na quarentena; perda silenciosa é inaceitável.",
@@ -55,6 +61,16 @@ SILVER = (
     Regra("aluno_avaliado_sem_peso", "bloqueante", "<=", 0,
           "A taxa é ponderada; avaliado sem peso positivo sumiria do cálculo.",
           "SELECT COUNT(*) AS valor FROM ${silver.aluno} WHERE avaliado AND (peso_aluno IS NULL OR peso_aluno <= 0)"),
+    Regra("aluno_proficiencia_fora_da_escala", "bloqueante", "<=", 0,
+          "A nota vai de 0 a 1000; em 28/12/2026, de 572 a 904. Zero seria ausência disfarçada de nota.",
+          "SELECT COUNT(*) AS valor FROM ${silver.aluno} WHERE avaliado AND NOT (proficiencia > 0 AND proficiencia <= 1000)"),
+    Regra("cadastro_municipio_chave_unica", "bloqueante", "<=", 0,
+          "Município repetido no cadastro duplicaria alunos e indicadores.",
+          _repetidas("${silver.municipio}", "id_municipio")),
+    Regra("meta_rede_confere_dicionario", "bloqueante", "<=", 0,
+          "O código dado à rede da meta precisa ter, no dicionário oficial, descrição que comece pelo mesmo texto.",
+          "SELECT COUNT(*) AS valor FROM ${silver.meta} m LEFT JOIN ${bronze.dicionario} d ON d.id_tabela = 'municipio' "
+          "AND d.nome_coluna = 'rede' AND d.chave = m.rede_codigo WHERE d.valor IS NULL OR NOT starts_with(d.valor, m.rede)"),
     Regra("municipio_conservacao", "bloqueante", "<=", 0,
           "O join com o dicionário não pode criar nem perder linhas.",
           "SELECT abs((SELECT COUNT(*) FROM ${bronze.municipio}) - (SELECT COUNT(*) FROM ${silver.indicador_municipio})) AS valor"),
@@ -82,6 +98,9 @@ SILVER = (
           "FROM ${silver.indicador_municipio} i LEFT JOIN (SELECT DISTINCT id_local, rede_codigo FROM ${silver.meta} "
           "WHERE nivel = 'municipio') m ON m.id_local = i.id_municipio AND m.rede_codigo = i.rede_codigo "
           "WHERE i.rede_codigo = '3' GROUP BY i.ano)"),
+    Regra("presentes_sem_prova", "informativa", "<=", 5000,
+          "Alunos presentes com prova não preenchida: 4.501 em 28/12/2026. Ficam fora da taxa, como na oficial.",
+          "SELECT COUNT(*) AS valor FROM ${silver.aluno} WHERE presente AND NOT avaliado"),
     Regra("municipios_sem_meta_2024", "informativa", "<=", 120,
           "120 municípios já não tinham meta para 2024. Aparecem como 'sem meta', não como 'não atingiu'.",
           "SELECT COUNT(*) AS valor FROM ${silver.meta} WHERE nivel = 'municipio' AND ano_meta = 2024 AND meta IS NULL "
@@ -108,6 +127,27 @@ GOLD = (
           "Abaixo de 90%, o painel de metas deixaria de representar o país.",
           "SELECT MIN(pct) AS valor FROM (SELECT ano, 100.0 * COUNT(meta) / COUNT(*) AS pct FROM ${gold.resultado_meta} "
           "WHERE nivel = 'municipio' AND ano >= 2024 GROUP BY ano)"),
+    Regra("match_uf_meta_pct", "bloqueante", ">=", 85,
+          "Medido: 88,9% em 2024 (AC, DF e RR sem meta) e 96,3% em 2025. Perder mais uma UF já reprova.",
+          _match("${gold.resultado_meta}", "meta", "nivel = 'uf' AND ano >= 2024", "ano")),
+    Regra("match_brasil_meta_pct", "bloqueante", ">=", 100,
+          "O país sempre tem meta a partir de 2024.",
+          _match("${gold.resultado_meta}", "meta", "nivel = 'brasil' AND ano >= 2024", "ano")),
+    Regra("match_nome_e_regiao_pct", "bloqueante", ">=", 100,
+          "Todo local publicado precisa de nome.",
+          _match("${gold.resultado_meta}", "nome_local", "true", "nivel")),
+    Regra("match_ano_anterior_municipio_pct", "bloqueante", ">=", 95,
+          "Medido: 99,0% em 2024 e 98,7% em 2025. Queda grande indicaria código de município alterado entre anos.",
+          _match("${gold.evolucao_indicador}", "taxa_ano_anterior", "nivel = 'municipio' AND ano >= 2024", "ano")),
+    Regra("match_ano_anterior_uf_pct", "bloqueante", ">=", 85,
+          "Medido: 88,9% em 2024, porque três UFs não têm taxa em 2023, e 96,3% em 2025.",
+          _match("${gold.evolucao_indicador}", "taxa_ano_anterior", "nivel = 'uf' AND ano >= 2024", "ano")),
+    Regra("match_modelo_microdados_pct", "bloqueante", ">=", 85,
+          "Medido: 87,6% em 2024, porque os microdados de 2023 não têm São Paulo, e 98,8% em 2025.",
+          _match("${gold.base_modelo_municipio}", "ant_alunos", "true", "ano_alvo")),
+    Regra("match_modelo_taxa_uf_pct", "bloqueante", ">=", 95,
+          "Medido: 99,6% em 2024 e 99,7% em 2025.",
+          _match("${gold.base_modelo_municipio}", "ant_taxa_uf", "true", "ano_alvo")),
     Regra("match_oficial_microdados_pct", "bloqueante", ">=", 99,
           "Resultados municipais oficiais desde 2024 que têm microdados para o recálculo; medido acima de 99,9%. "
           "2023 fica de fora porque a fonte não traz São Paulo.",
@@ -121,7 +161,7 @@ GOLD = (
           "Linha repetida poderia cair no treino e no teste ao mesmo tempo.",
           _repetidas("${gold.base_modelo_municipio}", "id_municipio, ano_alvo")),
     Regra("base_modelo_sem_vazamento", "bloqueante", "<=", 0,
-          "Atributos precisam ser do ano anterior ao alvo.",
+          "A taxa anterior precisa ser mesmo a do ano anterior ao alvo. Os nomes das demais colunas são conferidos nos testes.",
           "SELECT COUNT(*) AS valor FROM ${gold.base_modelo_municipio} b JOIN ${silver.indicador_municipio} i "
           "ON i.id_municipio = b.id_municipio AND i.rede_codigo = '3' AND i.ano = b.ano_alvo - 1 "
           "WHERE b.ano_atributos <> b.ano_alvo - 1 OR b.ant_taxa IS DISTINCT FROM i.taxa_alfabetizacao"),

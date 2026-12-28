@@ -82,7 +82,7 @@ def test_a_bronze_usa_a_carga_do_manifesto_e_a_gold_le_a_silver_publicada():
     assert ctx.resolver("${gold.resultado_meta}") == "alfab_gold.resultado_meta__20270102t090000z"
 
 
-def test_as_sete_entidades_sao_usadas_na_silver():
+def test_todas_as_tabelas_da_fonte_sao_usadas():
     nomes = {p.stem for p in (camada.SQL / "silver").glob("*.sql")}
     tudo = " ".join(p.read_text(encoding="utf-8") for p in camada.SQL.rglob("*.sql"))
     assert nomes and all("${bronze." + t + "}" in tudo for t in bronze.TABELAS)
@@ -94,3 +94,17 @@ def test_registro_traz_volume_e_execucao():
     r = json.loads(s3.objetos["ops/execucoes/20270102T090000Z_silver.json"])
     assert r["linhas_entrada"] == 10 * len(bronze.TABELAS)
     assert r["linhas_saida"] == 3 * len(r["tabelas"]) and r["execucao"] == "sfn-1"
+
+
+def test_base_do_modelo_so_tem_colunas_com_papel_declarado():
+    """Coluna nova medida no ano-alvo vazaria o resultado. O nome precisa dizer de quando ela é."""
+    sql = (camada.SQL / "gold" / "base_modelo_municipio.sql").read_text(encoding="utf-8")
+    final = sql[sql.rindex("SELECT"):sql.rindex("FROM ${silver.indicador_municipio} alvo")]
+    itens = [x.strip().rstrip(",") for x in final.splitlines()[1:] if x.strip()]
+    nomes = {x.split(" AS ")[-1].split(".")[-1]: x for x in itens}
+    livres = {"id_municipio", "sigla_uf", "regiao", "capital", "ano_alvo", "ano_atributos", "meta_ano_alvo", "alvo_taxa", "alvo_atingiu_meta"}
+    for nome, origem in nomes.items():
+        assert nome in livres or nome.startswith("ant_"), nome
+        if nome.startswith("ant_"):
+            assert "alvo.taxa" not in origem and origem.split(".")[0].split()[-1] in {"ant", "a", "u", "m"}, origem
+    assert sql.count("alvo.ano - 1") == 4  # atributos, taxa anterior, alunos e UF
