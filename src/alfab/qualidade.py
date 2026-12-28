@@ -90,3 +90,46 @@ SILVER = (
           "Menor cobertura anual de UFs nos microdados. Em 2023 são 23, então esta regra avisa em toda execução.",
           "SELECT MIN(n) AS valor FROM (SELECT ano, COUNT(DISTINCT sigla_uf) AS n FROM ${silver.aluno} GROUP BY ano)"),
 )
+
+GOLD = (
+    Regra("resultado_meta_chave_unica", "bloqueante", "<=", 0,
+          "Uma linha por local e ano; repetição contaria o mesmo município duas vezes.",
+          _repetidas("${gold.resultado_meta}", "nivel, id_local, ano")),
+    Regra("resultado_meta_conservacao", "bloqueante", "<=", 0,
+          "Todo município com resultado na rede municipal precisa aparecer, com ou sem meta.",
+          "SELECT abs((SELECT COUNT(*) FROM ${silver.indicador_municipio} WHERE rede_codigo = '3') "
+          "- (SELECT COUNT(*) FROM ${gold.resultado_meta} WHERE nivel = 'municipio')) AS valor"),
+    Regra("sem_meta_virou_resultado", "bloqueante", "<=", 0,
+          "Sem meta é um terceiro estado; não pode virar 'atingiu' nem 'não atingiu'.",
+          "SELECT COUNT(*) AS valor FROM ${gold.resultado_meta} WHERE situacao IS NULL "
+          "OR (situacao IN ('atingiu', 'não atingiu') AND (meta IS NULL OR taxa IS NULL))"),
+    Regra("match_resultado_meta_pct", "bloqueante", ">=", 90,
+          "Resultados municipais desde 2024 com meta definida para o ano. Em 28/12/2026 eram 96,0% em 2024 e 97,0% em 2025. "
+          "Abaixo de 90%, o painel de metas deixaria de representar o país.",
+          "SELECT MIN(pct) AS valor FROM (SELECT ano, 100.0 * COUNT(meta) / COUNT(*) AS pct FROM ${gold.resultado_meta} "
+          "WHERE nivel = 'municipio' AND ano >= 2024 GROUP BY ano)"),
+    Regra("match_oficial_microdados_pct", "bloqueante", ">=", 99,
+          "Resultados municipais oficiais desde 2024 que têm microdados para o recálculo; medido acima de 99,9%. "
+          "2023 fica de fora porque a fonte não traz São Paulo.",
+          "SELECT MIN(pct) AS valor FROM (SELECT ano, 100.0 * COUNT(taxa_recalculada) / COUNT(*) AS pct "
+          "FROM ${gold.validacao_cruzada} WHERE nivel = 'municipio' AND ano >= 2024 AND taxa_oficial IS NOT NULL GROUP BY ano)"),
+    Regra("brasil_recalculado_x_oficial_pp", "bloqueante", "<=", 0.5,
+          "Desde 2024, a maior diferença medida foi 0,35 p.p. (2025, taxa oficial arredondada). "
+          "Acima de 0,5 o arredondamento não explica: o erro seria nosso ou da fonte.",
+          "SELECT MAX(abs(diferenca_pp)) AS valor FROM ${gold.validacao_cruzada} WHERE nivel = 'brasil' AND ano >= 2024"),
+    Regra("base_modelo_chave_unica", "bloqueante", "<=", 0,
+          "Linha repetida poderia cair no treino e no teste ao mesmo tempo.",
+          _repetidas("${gold.base_modelo_municipio}", "id_municipio, ano_alvo")),
+    Regra("base_modelo_sem_vazamento", "bloqueante", "<=", 0,
+          "Atributos precisam ser do ano anterior ao alvo.",
+          "SELECT COUNT(*) AS valor FROM ${gold.base_modelo_municipio} b JOIN ${silver.indicador_municipio} i "
+          "ON i.id_municipio = b.id_municipio AND i.rede_codigo = '3' AND i.ano = b.ano_alvo - 1 "
+          "WHERE b.ano_atributos <> b.ano_alvo - 1 OR b.ant_taxa IS DISTINCT FROM i.taxa_alfabetizacao"),
+    Regra("municipios_divergentes_pct", "informativa", "<=", 1,
+          "Municípios em que o recálculo difere mais de 1 p.p. do oficial. Publicamos sempre o oficial.",
+          "SELECT 100.0 * count_if(abs(diferenca_pp) > 1) / COUNT(diferenca_pp) AS valor "
+          "FROM ${gold.validacao_cruzada} WHERE nivel = 'municipio'"),
+    Regra("situacao_depende_da_publicacao", "informativa", "<=", 0,
+          "Locais cujo resultado muda conforme a publicação da meta usada; precisam de ressalva na apresentação.",
+          "SELECT COUNT(*) AS valor FROM ${gold.resultado_meta} WHERE depende_da_publicacao"),
+)

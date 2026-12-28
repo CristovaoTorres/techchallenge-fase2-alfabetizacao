@@ -30,9 +30,9 @@ Diferenças acima de 1 p.p. entre a taxa recalculada e a oficial, somando combin
 |---|---|
 | 2023 | 66 |
 | 2024 | 36 |
-| 2025 | 5 |
+| 2025 | 4 |
 
-Em 2023, 15 dos 66 casos batem quando se ignora o peso do aluno. Os demais não têm causa identificada.
+Em 2023, 15 dos 66 casos batem quando se ignora o peso do aluno. Os demais não têm causa identificada. Os 4 casos de 2025 são 2 municípios de Rondônia (1100304 e 1100338), cada um em duas redes.
 
 **Regra:** a divergência é informativa, não bloqueia. O indicador publicado é sempre o oficial.
 
@@ -49,3 +49,20 @@ Em 2023, 15 dos 66 casos batem quando se ignora o peso do aluno. Os demais não 
 - Todo aluno avaliado tem peso positivo. O peso vai de 0,095 a 142,55 em 2023 e de 1 a 29,83 em 2024.
 
 **Regra:** a chave do aluno é `ano` + `id_aluno`. Duplicidade nessa chave bloqueia a pipeline.
+
+## 6. A publicação de 2025 traz valores arredondados
+
+As metas do Brasil e das UFs publicadas em 2025 diferem das anteriores em até 0,5 p.p., e a taxa das UFs vem sem casas decimais. Isso muda o resultado em dois casos:
+
+| UF | Ano | Taxa | Meta original | Situação adotada | Pela publicação de 2025 |
+|---|---|---|---|---|---|
+| PB | 2024 | 55,96 | 55,9 | atingiu | não atingiu (meta 56) |
+| SP | 2025 | 60,50 | 61,1 | não atingiu | atingiu (taxa 61, meta 61) |
+
+**Regra:** usar a primeira publicação da meta e a taxa com decimais, que bate com os microdados. A coluna `depende_da_publicacao` marca esses casos, que precisam de ressalva em qualquer apresentação.
+
+## 7. Santa Catarina em 2025
+
+A tabela `uf` informa 63,18; a tabela de metas informa 59,0. O recálculo pelos microdados dá 63,18.
+
+**Regra:** usar 63,18. A origem do 59,0 não foi identificada. Com qualquer um dos dois valores, SC não atinge a meta de 67,4.

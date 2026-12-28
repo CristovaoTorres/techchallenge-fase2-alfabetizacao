@@ -18,7 +18,7 @@ from alfab.athena import Athena
 
 SQL = Path(__file__).resolve().parents[2] / "sql"
 TIPOS = {"INTEGER": "bigint", "FLOAT": "double", "STRING": "string"}
-CAMADAS = {"silver": qualidade.SILVER}
+CAMADAS = {"silver": qualidade.SILVER, "gold": qualidade.GOLD}
 
 
 class Contexto:

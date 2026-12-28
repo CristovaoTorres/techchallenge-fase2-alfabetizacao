@@ -64,13 +64,19 @@ def test_portao_fecha_se_nada_foi_medido(regras, resultados):
         decidir(regras, resultados)
 
 
-def test_todos_os_marcadores_sao_resolvidos_e_a_bronze_usa_a_carga_do_manifesto():
-    nomes = {p.stem for p in (camada.SQL / "silver").glob("*.sql")}
-    ctx = camada.Contexto("alfab", "20270102T090000Z", MANIFESTO, {"silver": nomes})
-    textos = [p.read_text(encoding="utf-8") for p in (camada.SQL / "silver").glob("*.sql")] + [r.sql for r in qualidade.SILVER]
-    for t in textos:
+@pytest.mark.parametrize("nome", ["silver", "gold"])
+def test_todos_os_marcadores_sao_resolvidos(nome):
+    arquivos = sorted((camada.SQL / nome).glob("*.sql"))
+    ctx = camada.Contexto("alfab", "20270102T090000Z", MANIFESTO, {nome: {p.stem for p in arquivos}})
+    for t in [p.read_text(encoding="utf-8") for p in arquivos] + [r.sql for r in camada.CAMADAS[nome]]:
         assert "${" not in ctx.resolver(t)
-    assert "run_id = 'R1'" in ctx.resolver("SELECT * FROM ${bronze.uf}")
+
+
+def test_a_bronze_usa_a_carga_do_manifesto_e_a_gold_le_a_silver_publicada():
+    ctx = camada.Contexto("alfab", "20270102T090000Z", MANIFESTO, {"gold": {"resultado_meta"}})
+    assert "run_id = 'R1'" in ctx.resolver("${bronze.uf}")
+    assert ctx.resolver("${silver.meta}") == "alfab_silver.meta"
+    assert ctx.resolver("${gold.resultado_meta}") == "alfab_gold.resultado_meta__20270102t090000z"
 
 
 def test_as_sete_entidades_sao_usadas_na_silver():
