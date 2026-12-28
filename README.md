@@ -17,6 +17,8 @@ Tech Challenge da Fase 2, Pós-Tech AI Scientist (FIAP). **Em construção.**
 - [Camada Gold](docs/gold.md)
 - [Operação e monitoramento](docs/operacao.md)
 - [Streaming e comparação com o lote](docs/streaming.md)
+- [Custos medidos e projetados](docs/finops/custos.md)
+- [Otimizações e custo de usar duas nuvens](docs/finops/otimizacoes.md)
 - [Custo do streaming](docs/finops/streaming_comparacao.md)
 
 ## Como rodar

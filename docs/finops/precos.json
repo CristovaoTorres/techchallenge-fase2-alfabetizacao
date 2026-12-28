@@ -1,0 +1,19 @@
+{
+  "regiao": "us-east-1",
+  "consultado_em": "2026-12-28",
+  "fontes": [
+    "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json",
+    "https://cloud.google.com/bigquery/pricing"
+  ],
+  "lambda_gb_segundo": 0.0000166667,
+  "lambda_requisicao": 0.0000002,
+  "athena_tb": 5.0,
+  "s3_gb_mes": 0.023,
+  "s3_gravacao": 0.000005,
+  "step_functions_transicao": 0.000025,
+  "secrets_manager_segredo": 0.4,
+  "cloudwatch_alarme": 0.1,
+  "kinesis_shard_hora": 0.015,
+  "bigquery_leitura_tib": 1.1,
+  "google_saida_gib": 0.12
+}

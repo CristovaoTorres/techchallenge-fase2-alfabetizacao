@@ -1,6 +1,6 @@
 Silver publicada antes:  {'linhas': '36411', 'assinatura': '63 d3 49 d0 d2 0c 03 d4'}
 Dado estragado:          50 municípios repetidos com taxa somada de 100
-Execução:                DEMO-FALHA-20261228T161748Z -> FAILED (PipelineBloqueada)
+Execução:                DEMO-FALHA-20261228T170805Z -> FAILED (PipelineBloqueada)
 Motivo:                  municipio_chave_unica: 50.0 (limite <= 0.0); indicador_fora_de_0_100: 50.0 (limite <= 0.0)
 Etapas percorridas:      Bronze -> Silver -> Avisar -> Falhou
 Alerta publicado no SNS: True

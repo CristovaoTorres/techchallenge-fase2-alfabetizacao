@@ -53,6 +53,32 @@ Resources:
           ALFAB_GCP_SEGREDO: !Ref SegredoGcp
       Tags: [{ Key: projeto, Value: !Ref Projeto }]
 
+  LogsEtapaSql:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${Projeto}-etapa-sql"
+      RetentionInDays: 30
+
+  # Silver e Gold rodam no Athena; a Lambda so espera, entao reserva menos memoria.
+  EtapaSql:
+    Type: AWS::Lambda::Function
+    DependsOn: LogsEtapaSql
+    Properties:
+      FunctionName: !Sub "${Projeto}-etapa-sql"
+      Runtime: python3.13
+      Handler: alfab.etapa.executar
+      Role: !Ref PapelExecucao
+      Timeout: 900
+      MemorySize: 512
+      Code: { S3Bucket: !Sub "${Projeto}-dados-${AWS::AccountId}", S3Key: !Ref ChaveCodigo }
+      Environment:
+        Variables:
+          ALFAB_PROJETO: !Ref Projeto
+          ALFAB_BUCKET: !Sub "${Projeto}-dados-${AWS::AccountId}"
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
   Pipeline:
     Type: AWS::StepFunctions::StateMachine
     Properties:
@@ -77,7 +103,7 @@ Resources:
             Next: Silver
           Silver:
             Type: Task
-            Resource: !GetAtt Etapa.Arn
+            Resource: !GetAtt EtapaSql.Arn
             Parameters: { etapa: silver, execucao.$: $$.Execution.Name, entrada.$: $$.Execution.Input }
             ResultPath: $.silver
             Retry:
@@ -88,7 +114,7 @@ Resources:
             Next: Gold
           Gold:
             Type: Task
-            Resource: !GetAtt Etapa.Arn
+            Resource: !GetAtt EtapaSql.Arn
             Parameters: { etapa: gold, execucao.$: $$.Execution.Name, entrada.$: $$.Execution.Input }
             ResultPath: $.gold
             Retry:
