@@ -1,0 +1,10 @@
+Rodada 20261228T163706: 633 eventos enviados em 15s (0 recusas do Kinesis, reenviadas)
+Repetidos de propósito: 33. Inválidos de propósito: {'avaliado_sem_peso': 6, 'json_invalido': 6, 'municipio_desconhecido': 9, 'proficiencia_invalida': 3, 'rede_desconhecida': 7}
+Conferência terminou 6.8s depois do último envio (inclui o tempo da própria consulta)
+ok     recebidos  esperado    633  encontrado    633
+ok     validos    esperado    602  encontrado    602
+ok     invalidos  esperado     31  encontrado     31
+ok     unicos     esperado    569  encontrado    569
+ok     gold       esperado    569  encontrado    569
+ok     motivos da quarentena iguais aos defeitos criados
+Latência, da produção ao início da gravação (primeira entrega): mediana 1.1135955882352941s, p95 4.86s, máxima 4.861s

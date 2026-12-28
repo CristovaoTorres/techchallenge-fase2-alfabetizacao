@@ -1,0 +1,209 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Streaming da pipeline de alfabetizacao - stream, consumidor e tabelas de eventos
+
+Parameters:
+  Projeto: { Type: String, Default: alfab }
+  PapelExecucao: { Type: String }
+  ChaveCodigo: { Type: String }
+  Stream:
+    Type: String
+    Default: ligado
+    AllowedValues: [ligado, desligado]
+    Description: desligado remove o Kinesis, unico item cobrado por hora; dados e consumidor ficam
+
+Conditions:
+  Ligado: !Equals [!Ref Stream, ligado]
+
+Resources:
+  Eventos:
+    Type: AWS::Kinesis::Stream
+    Condition: Ligado
+    Properties:
+      Name: !Sub "${Projeto}-eventos"
+      ShardCount: 1
+      RetentionPeriodHours: 24
+      StreamModeDetails: { StreamMode: PROVISIONED }
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  LogsConsumidor:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${Projeto}-consumidor"
+      RetentionInDays: 30
+
+  Consumidor:
+    Type: AWS::Lambda::Function
+    DependsOn: LogsConsumidor
+    Properties:
+      FunctionName: !Sub "${Projeto}-consumidor"
+      Runtime: python3.13
+      Handler: alfab.eventos.consumir
+      Role: !Ref PapelExecucao
+      Timeout: 60
+      MemorySize: 512
+      Code: { S3Bucket: !Sub "${Projeto}-dados-${AWS::AccountId}", S3Key: !Ref ChaveCodigo }
+      Environment:
+        Variables:
+          ALFAB_PROJETO: !Ref Projeto
+          ALFAB_BUCKET: !Sub "${Projeto}-dados-${AWS::AccountId}"
+      Tags: [{ Key: projeto, Value: !Ref Projeto }]
+
+  Ligacao:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: Ligado
+    Properties:
+      EventSourceArn: !GetAtt Eventos.Arn
+      FunctionName: !Ref Consumidor
+      StartingPosition: TRIM_HORIZON
+      # Micro-lote: fecha com 200 eventos ou 2 segundos, o que vier primeiro.
+      BatchSize: 200
+      MaximumBatchingWindowInSeconds: 2
+      # Um lote que falha e dividido e tentado de novo; se persistir, avisa e o stream segue.
+      BisectBatchOnFunctionError: true
+      MaximumRetryAttempts: 3
+      DestinationConfig:
+        OnFailure:
+          Destination: !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${Projeto}-alertas"
+
+  AlarmeAtraso:
+    Type: AWS::CloudWatch::Alarm
+    Condition: Ligado
+    Properties:
+      AlarmName: !Sub "${Projeto}-streaming-atrasado"
+      AlarmDescription: O consumidor esta mais de 1 minuto atras do stream
+      Namespace: AWS/Lambda
+      MetricName: IteratorAge
+      Dimensions: [{ Name: FunctionName, Value: !Ref Consumidor }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 60000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${Projeto}-alertas"]
+
+  TabelaEvento:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Sub "${Projeto}_bronze"
+      TableInput:
+        Name: evento
+        TableType: EXTERNAL_TABLE
+        PartitionKeys: [{ Name: dt, Type: string }]
+        # Particoes calculadas pelo Athena: o arquivo novo aparece na hora, sem crawler.
+        Parameters:
+          projection.enabled: "true"
+          projection.dt.type: date
+          projection.dt.format: yyyy-MM-dd
+          projection.dt.range: 2026-12-01,NOW
+          storage.location.template: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/bronze/evento/dt=${!dt}/"
+        StorageDescriptor:
+          Location: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/bronze/evento/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: { SerializationLibrary: org.openx.data.jsonserde.JsonSerDe }
+          Columns:
+            - { Name: sequencia, Type: string }
+            - { Name: chegada_em, Type: string }
+            - { Name: gravado_em, Type: string }
+            - { Name: corpo, Type: string }
+
+  TabelaQuarentena:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Sub "${Projeto}_silver"
+      TableInput:
+        Name: evento_quarentena
+        TableType: EXTERNAL_TABLE
+        PartitionKeys: [{ Name: dt, Type: string }]
+        # Particoes calculadas pelo Athena: o arquivo novo aparece na hora, sem crawler.
+        Parameters:
+          projection.enabled: "true"
+          projection.dt.type: date
+          projection.dt.format: yyyy-MM-dd
+          projection.dt.range: 2026-12-01,NOW
+          storage.location.template: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/silver/evento_quarentena/dt=${!dt}/"
+        StorageDescriptor:
+          Location: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/silver/evento_quarentena/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: { SerializationLibrary: org.openx.data.jsonserde.JsonSerDe }
+          Columns:
+            - { Name: sequencia, Type: string }
+            - { Name: chegada_em, Type: string }
+            - { Name: gravado_em, Type: string }
+            - { Name: motivo, Type: string }
+            - { Name: evento_id, Type: string }
+            - { Name: corpo, Type: string }
+
+  TabelaValido:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Sub "${Projeto}_silver"
+      TableInput:
+        Name: evento_valido
+        TableType: EXTERNAL_TABLE
+        PartitionKeys: [{ Name: dt, Type: string }]
+        # Particoes calculadas pelo Athena: o arquivo novo aparece na hora, sem crawler.
+        Parameters:
+          projection.enabled: "true"
+          projection.dt.type: date
+          projection.dt.format: yyyy-MM-dd
+          projection.dt.range: 2026-12-01,NOW
+          storage.location.template: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/silver/evento_valido/dt=${!dt}/"
+        StorageDescriptor:
+          Location: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/silver/evento_valido/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: { SerializationLibrary: org.openx.data.jsonserde.JsonSerDe }
+          Columns:
+            - { Name: sequencia, Type: string }
+            - { Name: chegada_em, Type: string }
+            - { Name: gravado_em, Type: string }
+            - { Name: evento_id, Type: string }
+            - { Name: produzido_em, Type: string }
+            - { Name: origem, Type: string }
+            - { Name: ano, Type: int }
+            - { Name: id_aluno, Type: string }
+            - { Name: id_municipio, Type: string }
+            - { Name: rede_codigo, Type: string }
+            - { Name: avaliado, Type: boolean }
+            - { Name: alfabetizado, Type: boolean }
+            - { Name: proficiencia, Type: double }
+            - { Name: peso_aluno, Type: double }
+
+  TabelaOperacao:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Sub "${Projeto}_ops"
+      TableInput:
+        Name: streaming
+        TableType: EXTERNAL_TABLE
+        PartitionKeys: [{ Name: dt, Type: string }]
+        # Particoes calculadas pelo Athena: o arquivo novo aparece na hora, sem crawler.
+        Parameters:
+          projection.enabled: "true"
+          projection.dt.type: date
+          projection.dt.format: yyyy-MM-dd
+          projection.dt.range: 2026-12-01,NOW
+          storage.location.template: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/ops/streaming/dt=${!dt}/"
+        StorageDescriptor:
+          Location: !Sub "s3://${Projeto}-dados-${AWS::AccountId}/ops/streaming/"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo: { SerializationLibrary: org.openx.data.jsonserde.JsonSerDe }
+          Columns:
+            - { Name: lote, Type: string }
+            - { Name: gravado_em, Type: string }
+            - { Name: recebidos, Type: int }
+            - { Name: validos, Type: int }
+            - { Name: invalidos, Type: int }
+            - { Name: latencia_media_s, Type: double }
+            - { Name: latencia_maxima_s, Type: double }
+            - { Name: duracao_s, Type: double }

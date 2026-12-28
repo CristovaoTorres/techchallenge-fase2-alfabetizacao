@@ -10,12 +10,13 @@ Tech Challenge da Fase 2, Pós-Tech AI Scientist (FIAP). **Em construção.**
 | Gold: 5 tabelas e 10 regras de qualidade | Funcionando |
 | Falha demonstrada com dado estragado ([evidência](docs/evidencias/demo_falha_silver.txt)) | Feita pela orquestração, com alerta |
 | Orquestração, agendamento diário, registros e alertas ([operação](docs/operacao.md)) | Funcionando |
-| Streaming | A fazer |
+| Streaming até a Gold, com repetidos e inválidos tratados ([detalhes](docs/streaming.md), [evidência](docs/evidencias/streaming.txt)) | Testado; Kinesis desligado para não gerar custo |
 
 - [Proposta de arquitetura](PROPOSTA_ARQUITETURA.md)
 - [Investigação dos dados](docs/investigacao_dados.md)
 - [Camada Gold](docs/gold.md)
 - [Operação e monitoramento](docs/operacao.md)
+- [Streaming e comparação com o lote](docs/streaming.md)
 - [Custo do streaming](docs/finops/streaming_comparacao.md)
 
 ## Como rodar
