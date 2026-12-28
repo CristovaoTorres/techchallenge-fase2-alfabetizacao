@@ -43,7 +43,7 @@ Eventos simulados --> Kinesis --> Lambda --> Bronze --> Silver --> Gold de event
 ### Por que Kinesis, se estudamos Kafka
 
 - **Kafka gerenciado (MSK):** bloqueado no Learner Lab. Testamos em 28/12/2026: `kafka:CreateCluster` e `kafka:CreateClusterV2` (serverless) retornam `AccessDeniedException` ([saída do teste](docs/evidencias/kafka_learner_lab.txt)).
-- **Kafka em máquina própria (EC2):** o laboratório desliga as máquinas quando a sessão acaba, o que interromperia o streaming.
+- **Kafka em máquina própria (EC2):** funcionou em um teste único ([saída](docs/evidencias/kafka_ec2.txt)), mas o laboratório desliga as máquinas quando a sessão acaba, o que interromperia o streaming.
 - **Kafka no computador:** o enunciado pede a solução executada na nuvem.
 - **SQS:** é mais barato, mas é uma fila: a mensagem sai depois de processada, sem releitura do histórico.
 

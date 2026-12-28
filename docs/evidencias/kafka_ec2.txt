@@ -1,0 +1,22 @@
+Kafka 4.2.2 em uma EC2 t3.small temporária, 20261228T175410
+ok     Eventos enviados e lidos: esperado 309, encontrado 309
+ok     Inválidos, com os motivos esperados: esperado {'avaliado_sem_peso': 5, 'json_invalido': 2, 'municipio_desconhecido': 4, 'proficiencia_invalida': 1, 'rede_desconhecida': 4}, encontrado {'avaliado_sem_peso': 5, 'json_invalido': 2, 'municipio_desconhecido': 4, 'proficiencia_invalida': 1, 'rede_desconhecida': 4}
+ok     Alunos únicos depois de remover repetidos: esperado 284, encontrado 284
+ok     Partições usadas: esperado 3, encontrado 3
+ok     Mesma chave sempre na mesma partição: esperado True, encontrado True
+ok     Ordem mantida dentro de cada partição: esperado True, encontrado True
+ok     Posição do grupo: eventos já lidos: esperado 309, encontrado 309
+ok     Posição do grupo: eventos por ler (LAG): esperado 0, encontrado 0
+ok     Mesmo grupo lendo de novo: nada repetido: esperado 0, encontrado 0
+ok     Outro grupo relê tudo desde o início: esperado 309, encontrado 309
+ok     Servidor derrubado à força: esperado fora_do_ar, encontrado fora_do_ar
+ok     Eventos preservados depois de reiniciar: esperado 309, encontrado 309
+
+Atraso do grupo (LAG) por partição:
+GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+consumidor      alfab-eventos   0          107             107             0               -               -               -
+consumidor      alfab-eventos   1          95              95              0               -               -               -
+consumidor      alfab-eventos   2          107             107             0               -               -               -
+
+Máquina: 358 s entre criar e apagar. Estado final: terminated
+Discos restantes: 0

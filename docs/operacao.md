@@ -22,7 +22,7 @@ Alerta recebido em 28/12/2026, às 14h08 de Brasília, no mesmo minuto da falha 
 
 ![E-mail de alerta da pipeline bloqueada](evidencias/alerta_email.png)
 
-O alarme de 26 horas dispara uma vez logo após ser criado, porque ainda não há horas completas com sucesso.
+O alarme de 26 horas dispara uma vez logo após ser criado, porque ainda não há horas completas com sucesso. Em 28/12, ele disparou às 13h41 e voltou ao normal sozinho às 14h41 ([tela](evidencias/console.md#alarme-de-ausência-de-execução)).
 
 ## Registros
 

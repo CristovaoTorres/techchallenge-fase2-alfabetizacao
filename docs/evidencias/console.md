@@ -29,3 +29,9 @@ Colunas: UF, região, ano, taxa, meta e situação. Linhas 9 a 27 de 27, em orde
 A única reprovada é informativa: os microdados de 2023 só têm 23 UFs.
 
 ![Athena: regras de qualidade](console/athena_regras.png)
+
+## Alarme de ausência de execução
+
+Em 28/12, o alarme disparou às 13h41 de Brasília, logo depois de criado, porque ainda não havia uma hora completa com sucesso. Voltou ao normal às 14h41, depois das primeiras execuções. A faixa vermelha e a verde, no fim da barra, mostram as duas mudanças.
+
+![CloudWatch: alarme de 26 horas](console/cloudwatch_alarme.png)

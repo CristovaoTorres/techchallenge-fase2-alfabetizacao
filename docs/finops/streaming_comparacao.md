@@ -8,7 +8,7 @@ Data: 28/12/2026. Região: `us-east-1`. Valores em US$, sem nível gratuito nem 
 |---|---|---|---|---|---|
 | SQS | por mensagem | < 0,01 | < 0,01 | < 0,01 | Consulta liberada; criação não testada |
 | **Kinesis, 1 shard** | 0,0150 | 0,03 | 9,00 | 10,95 | **Criado e testado** |
-| Kafka em EC2 t3.small, 1 nó | 0,0258 | 0,06 | 16,80 | 20,43 | Criação da máquina permitida; Kafka não instalado. A máquina para no fim da sessão |
+| Kafka em EC2 t3.small, 1 nó | 0,0258 | 0,06 | 16,80 | 20,43 | **Rodou uma vez**, com sucesso. A máquina para no fim da sessão |
 | Kafka em Fargate, 1 vCPU e 2 GB | 0,0544 | 0,11 | 32,62 | 39,69 | Não testado |
 | MSK, 2 brokers t3.small | 0,0912 | 0,19 | 56,36 | 68,58 | Bloqueado |
 | MSK Serverless | 0,7500 | 1,50 | 450,00 | 547,50 | Bloqueado |
@@ -39,9 +39,22 @@ Stream `fiap-teste-kinesis`, 1 shard, criado e apagado em 28/12/2026:
 
 O Kinesis **não remove duplicados**: isso fica por conta do nosso consumidor, pelo `event_id`.
 
+## O Kafka também foi testado
+
+`scripts/demo_kafka_ec2.py` cria uma EC2 temporária, instala o Kafka 4.2.2, envia 309 eventos simulados e apaga a máquina. As 12 conferências passaram ([saída](../evidencias/kafka_ec2.txt)):
+
+- os 309 eventos chegaram, com 16 inválidos e os 284 alunos únicos esperados, pela mesma função de validação usada com o Kinesis;
+- a mesma chave ficou sempre na mesma partição, em ordem;
+- cada grupo de consumidores guardou a própria posição, e um grupo novo releu tudo;
+- o servidor foi derrubado à força e voltou com todos os eventos.
+
+A máquina durou 6 minutos, cerca de US$ 0,003. **Limites do teste:** um único servidor, sem réplicas, e a validação rodou fora da máquina, depois da leitura. Não é uma pipeline contínua até a Gold, como a do Kinesis.
+
+Na primeira tentativa, a leitura inicial voltou vazia: o Kafka ainda criava as partições internas de controle quando o limite de 8 segundos venceu. Aumentamos o limite e reduzimos essas partições.
+
 ## O que é projeção, não medição
 
-- Todos os custos da primeira tabela são preço oficial vezes horas. Falta conferir com a fatura.
+- Todos os custos da primeira tabela são preço oficial vezes horas. Falta conferir com a [cobrança](previsao_cobranca.md).
 - O volume de eventos foi tratado como desprezível (até 10 mil por mês); não inclui o custo da Lambda.
 - EC2 e Fargate incluem um endereço IPv4 público (US$ 0,005/h). EC2 inclui 20 GB de disco gp3; MSK, 20 GB no total.
 - O MSK Serverless ainda cobra por partição e por dados, fora desta conta.

@@ -84,7 +84,7 @@ Os eventos simulados seguem as mesmas camadas em tabelas separadas e nunca entra
 - **Data lake, não data warehouse.** Arquivos abertos no S3, consultados por SQL, cobram só pelo uso. Um warehouse faria sentido com muitos usuários consultando ao mesmo tempo.
 - **Custo ou velocidade.** Refazemos Silver e Gold inteiras a cada execução. É mais simples de conferir e custa pouco neste volume.
 - **Sem Spark.** Foi estudado no curso, mas a maior tabela tem 423 MB. Passaríamos a ele (Glue ou EMR) se o volume crescesse muito ou se houvesse treino distribuído.
-- **Kinesis em vez de Kafka.** O Kafka gerenciado (MSK) está [bloqueado no laboratório](docs/evidencias/kafka_learner_lab.txt). Instalar o Kafka em uma máquina EC2 é permitido, mas ela para quando a sessão acaba e a manutenção seria nossa. [Comparação de custos](docs/finops/streaming_comparacao.md).
+- **Kinesis em vez de Kafka.** O Kafka gerenciado (MSK) está [bloqueado no laboratório](docs/evidencias/kafka_learner_lab.txt). Rodamos o Kafka uma vez em uma [máquina EC2 temporária](docs/evidencias/kafka_ec2.txt), e ele atendeu ao mesmo cenário. Não o adotamos porque a máquina para quando a sessão do laboratório acaba e a manutenção seria nossa. [Comparação de custos](docs/finops/streaming_comparacao.md).
 - **Sem NoSQL.** O dado é tabular e o uso é analítico. Um banco como o DynamoDB entraria para servir o indicador a um aplicativo.
 - **Acesso à fonte pelo BigQuery.** Permite atualizar sozinho e saber, antes de baixar, se a tabela mudou. O download manual evitaria a segunda nuvem, mas dependeria de alguém. O preço de [usar duas nuvens](docs/finops/otimizacoes.md#o-que-custa-usar-duas-nuvens) está detalhado.
 - **Nulo continua nulo.** Sem meta não é meta zero, e aluno ausente não é aluno não alfabetizado.
@@ -115,7 +115,7 @@ O projeto usa o crédito do AWS Academy. Os valores projetam o mesmo desenho em 
 | Lote por mês, com a fonte sem mudanças | até 0,77 |
 | Streaming ligado o mês inteiro | 11,05 |
 
-[Tabela completa](docs/finops/custos.md) e [otimizações com antes e depois](docs/finops/otimizacoes.md).
+[Tabela completa](docs/finops/custos.md) e [otimizações com antes e depois](docs/finops/otimizacoes.md). A cobrança oficial ainda não apareceu; a [previsão para o dia mais caro](docs/finops/previsao_cobranca.md), com todos os testes, é de US$ 0,19.
 
 ## Uso em inteligência artificial
 
@@ -178,7 +178,7 @@ Confirme a assinatura no e-mail que a AWS envia; sem isso, os alertas não chega
 
 ### 4. Demonstrações e relatórios
 
-Precisam de uma execução completa antes. Os relatórios de custo e a cópia da Gold saem de `scripts/custos.py` e `scripts/exportar_gold.py`.
+Precisam de uma execução completa antes. O custo projetado sai de `scripts/custos.py`; o valor cobrado, de `scripts/cobranca.py`; e a cópia da Gold, de `scripts/exportar_gold.py`.
 
 ```bash
 export PYTHONPATH=src
@@ -186,6 +186,7 @@ python scripts/demo_falha.py       # a pipeline bloqueia dado ruim e avisa
 python scripts/implantar.py --streaming ligado    # espere 1 minuto antes do próximo comando
 python scripts/simular_eventos.py  # eventos simulados até a Gold, com conferência
 python scripts/demo_falha_streaming.py            # derruba o consumidor e recupera os eventos
+python scripts/demo_kafka_ec2.py                  # Kafka em uma EC2 que se apaga sozinha, cerca de 6 minutos
 python scripts/reprocessar.py quarentena          # conserta e reenvia o que tem correção segura
 python scripts/implantar.py --streaming desligado # o Kinesis cobra por hora enquanto existir
 ```
