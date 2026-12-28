@@ -12,6 +12,8 @@ Uma pipeline na AWS que junta sete tabelas do Inep, publicadas pela Base dos Dad
 
 **Vídeo executivo:** ainda não gravado.
 
+**O projeto rodando na AWS:** [telas do console](docs/evidencias/console.md).
+
 ## O problema
 
 O Compromisso Nacional Criança Alfabetizada quer todas as crianças alfabetizadas até o fim do 2º ano do ensino fundamental. Uma criança conta como alfabetizada quando alcança **743 pontos** na escala do Saeb. O Indicador Criança Alfabetizada é o percentual que chega lá.
