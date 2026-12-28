@@ -82,7 +82,7 @@ Os eventos simulados seguem as mesmas camadas em tabelas separadas e nunca entra
 - **Data lake, não data warehouse.** Arquivos abertos no S3, consultados por SQL, cobram só pelo uso. Um warehouse faria sentido com muitos usuários consultando ao mesmo tempo.
 - **Custo ou velocidade.** Refazemos Silver e Gold inteiras a cada execução. É mais simples de conferir e custa pouco neste volume.
 - **Sem Spark.** Foi estudado no curso, mas a maior tabela tem 423 MB. Passaríamos a ele (Glue ou EMR) se o volume crescesse muito ou se houvesse treino distribuído.
-- **Kinesis em vez de Kafka.** O Kafka gerenciado (MSK) está bloqueado no laboratório; testamos. [Equivalências e custos](docs/finops/streaming_comparacao.md).
+- **Kinesis em vez de Kafka.** O Kafka gerenciado (MSK) está [bloqueado no laboratório](docs/evidencias/kafka_learner_lab.txt). Instalar o Kafka em uma máquina EC2 é permitido, mas ela para quando a sessão acaba e a manutenção seria nossa. [Comparação de custos](docs/finops/streaming_comparacao.md).
 - **Sem NoSQL.** O dado é tabular e o uso é analítico. Um banco como o DynamoDB entraria para servir o indicador a um aplicativo.
 - **Acesso à fonte pelo BigQuery.** Permite atualizar sozinho e saber, antes de baixar, se a tabela mudou. O download manual evitaria a segunda nuvem, mas dependeria de alguém. O preço de [usar duas nuvens](docs/finops/otimizacoes.md#o-que-custa-usar-duas-nuvens) está detalhado.
 - **Nulo continua nulo.** Sem meta não é meta zero, e aluno ausente não é aluno não alfabetizado.

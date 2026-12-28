@@ -1,0 +1,15 @@
+Teste de Kafka no AWS Academy Learner Lab, 2026-12-28T17:31Z
+As sub-redes informadas não existem, para que nenhum cluster fosse criado mesmo se houvesse permissão.
+
+$ aws kafka list-clusters-v2
+ An error occurred (AccessDeniedException) when calling the ListClustersV2 operation: User: arn:aws:sts::<conta>:assumed-role/voclabs/<usuario> is not authorized to perform: kafka:ListClustersV2 on resource: arn:aws:kafka:us-east-1:<conta>:/api/v2/clusters because no identity-based policy allows the kafka:ListClustersV2 action
+
+$ aws kafka create-cluster (2 brokers kafka.t3.small)
+ An error occurred (AccessDeniedException) when calling the CreateCluster operation: User: arn:aws:sts::<conta>:assumed-role/voclabs/<usuario> is not authorized to perform: kafka:CreateCluster on resource: arn:aws:kafka:us-east-1:<conta>:cluster/fiap-teste-msk/* because no identity-based policy allows the kafka:CreateCluster action
+
+$ aws kafka create-cluster-v2 (serverless)
+ An error occurred (AccessDeniedException) when calling the CreateClusterV2 operation: User: arn:aws:sts::<conta>:assumed-role/voclabs/<usuario> is not authorized to perform: kafka:CreateClusterV2 on resource: arn:aws:kafka:us-east-1:<conta>:cluster/fiap-teste-msk-sl/* because no identity-based policy allows the kafka:CreateClusterV2 action
+
+$ aws ec2 run-instances --instance-type t3.small --dry-run (só verifica a permissão)
+ An error occurred (DryRunOperation) when calling the RunInstances operation: Request would have succeeded, but DryRun flag is set.
+

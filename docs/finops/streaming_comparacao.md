@@ -8,7 +8,7 @@ Data: 28/12/2026. Região: `us-east-1`. Valores em US$, sem nível gratuito nem 
 |---|---|---|---|---|---|
 | SQS | por mensagem | < 0,01 | < 0,01 | < 0,01 | Consulta liberada; criação não testada |
 | **Kinesis, 1 shard** | 0,0150 | 0,03 | 9,00 | 10,95 | **Criado e testado** |
-| Kafka em EC2 t3.small, 1 nó | 0,0258 | 0,06 | 16,80 | 20,43 | Não testado; a máquina para no fim da sessão |
+| Kafka em EC2 t3.small, 1 nó | 0,0258 | 0,06 | 16,80 | 20,43 | Criação da máquina permitida; Kafka não instalado. A máquina para no fim da sessão |
 | Kafka em Fargate, 1 vCPU e 2 GB | 0,0544 | 0,11 | 32,62 | 39,69 | Não testado |
 | MSK, 2 brokers t3.small | 0,0912 | 0,19 | 56,36 | 68,58 | Bloqueado |
 | MSK Serverless | 0,7500 | 1,50 | 450,00 | 547,50 | Bloqueado |
@@ -20,7 +20,7 @@ Data: 28/12/2026. Região: `us-east-1`. Valores em US$, sem nível gratuito nem 
 
 - O Kinesis cabe no crédito mesmo ligado de 10/01 até a correção (25 dias, ou 600 h).
 - O Kafka em EC2 também cabe no crédito. O que pesa contra ele é a parada no fim da sessão e a manutenção por nossa conta.
-- O MSK está bloqueado e, mesmo liberado, passaria dos US$ 50 em 25 dias.
+- O MSK está bloqueado ([saída do teste](../evidencias/kafka_learner_lab.txt)) e, mesmo liberado, passaria dos US$ 50 em 25 dias.
 - O SQS é o mais barato, mas não permite reler eventos já processados.
 
 ## O que foi medido
