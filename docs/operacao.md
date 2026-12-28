@@ -45,7 +45,7 @@ A Silver tem mais linhas que a Bronze porque as metas passam de uma coluna por a
 
 Quando a fonte não muda, a Bronze termina em cerca de 2 s e não baixa nada.
 
-A Lambda usou no máximo 691 MB dos 3.008 MB configurados. A memória também define a CPU, então reduzi-la pode alongar a extração; isso ainda não foi medido.
+A Lambda usou no máximo 691 MB dos 3.008 MB configurados. A memória também define a CPU, então reduzi-la pode alongar a extração. Depois desta medição, Silver e Gold passaram para uma Lambda de 512 MB: veja as [otimizações](finops/otimizacoes.md).
 
 ## Primeira execução na nuvem: falhou
 
