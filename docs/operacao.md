@@ -18,6 +18,12 @@ EventBridge Scheduler (todo dia, 6h de Brasília) → Step Functions `alfab-pipe
 
 O e-mail só chega se a assinatura do tópico tiver sido confirmada pelo destinatário.
 
+Alerta recebido em 28/12/2026, às 14h08 de Brasília, no mesmo minuto da falha provocada:
+
+![E-mail de alerta da pipeline bloqueada](evidencias/alerta_email.png)
+
+O alarme de 26 horas dispara uma vez logo após ser criado, porque ainda não há horas completas com sucesso.
+
 ## Registros
 
 Um arquivo novo por etapa em `ops/`, nunca sobrescrito, consultável no Athena:

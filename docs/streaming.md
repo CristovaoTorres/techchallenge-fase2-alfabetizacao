@@ -42,7 +42,17 @@ Os dados oficiais mudam raramente, então o lote bastaria para eles. O streaming
 - **Erro no consumidor:** o lote é dividido e tentado de novo até 3 vezes; se persistir, o tópico de alertas é avisado.
 - **Atraso:** um alarme dispara se o consumidor ficar mais de 1 minuto atrás por 3 minutos seguidos.
 
-O aviso de erro e o alarme de atraso estão configurados, mas ainda não foram provocados em teste.
+O alarme de atraso está configurado, mas ainda não foi provocado em teste.
+
+### Falha provocada e recuperação
+
+`scripts/demo_falha_streaming.py` derruba o consumidor de verdade: aponta a Lambda para um bucket que não existe. As tentativas falham, o tópico de alertas é avisado e nenhum evento chega à Gold. Depois de restaurar a configuração, `scripts/reprocessar.py stream` relê o que o Kinesis ainda guarda (24 h) e os eventos aparecem, sem duplicar mesmo relendo duas vezes. Saída em [evidencias/demo_falha_streaming.txt](evidencias/demo_falha_streaming.txt).
+
+### Reprocessamento da quarentena
+
+`scripts/reprocessar.py quarentena` conserta o que tem correção segura e reenvia ao Kinesis com o mesmo `evento_id`. Hoje isso cobre a rede enviada por nome ("Municipal") em vez de código, traduzida conforme o dicionário oficial. O valor recebido fica guardado em `rede_recebida`, e a linha original continua na quarentena, como histórico. Os demais motivos não têm correção que não seja adivinhação.
+
+No teste, 6 de 6 candidatos foram recuperados, e a segunda rodada não encontrou mais nada. Saída em [evidencias/reprocessamento_quarentena.txt](evidencias/reprocessamento_quarentena.txt).
 
 ## Teste de 28/12/2026
 
@@ -64,7 +74,7 @@ A conferência, incluindo a própria consulta, terminou 6,8 s depois do último 
 O Kinesis é o único item cobrado por hora. Desligá-lo remove o stream e mantém os dados e as tabelas.
 
 ```bash
-python scripts/implantar.py --streaming ligado
+python scripts/implantar.py --streaming ligado      # o consumidor leva até 1 minuto para começar a ler
 PYTHONPATH=src python scripts/simular_eventos.py
 python scripts/implantar.py --streaming desligado
 ```
@@ -73,4 +83,5 @@ python scripts/implantar.py --streaming desligado
 
 - Cada micro-lote gera arquivos pequenos. Com volume real, seria preciso compactá-los.
 - A lista de municípios válidos é lida quando a Lambda inicia; um município novo no cadastro só é aceito depois que ela reinicia.
-- Ainda não há reprocessamento da quarentena.
+- Quando um lote falha, cada parte dele gera um e-mail. Uma queda longa com muitos eventos encheria a caixa de entrada; em produção, o destino deveria ser uma fila com um único alarme.
+- Reler o stream repete linhas na Bronze e na quarentena de eventos. A Silver sem repetições e a Gold não são afetadas.

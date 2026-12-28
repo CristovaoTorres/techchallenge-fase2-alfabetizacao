@@ -1,0 +1,8 @@
+Consumidor derrubado e 3 eventos enviados
+Tentativas que falharam: 14
+Chegaram à Gold durante a falha: 0
+Consumidor restaurado
+Releitura do stream: {'relidos': 150, 'lotes': 1}
+Chegaram à Gold depois da releitura: 3 de 3
+Releitura repetida: {'relidos': 150, 'lotes': 1}
+Total na Gold depois de reler tudo de novo: 3 (sem duplicar: True)

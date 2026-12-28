@@ -48,6 +48,19 @@ def validar(corpo: str, municipios: set[str]) -> tuple[dict | None, str | None]:
     return e, None
 
 
+REDE_POR_NOME = {"federal": "1", "estadual": "2", "municipal": "3", "privada": "4"}  # do dicionário oficial
+
+
+def corrigir(corpo: str) -> str | None:
+    """Conserta o que tem correção segura: a rede enviada por nome em vez de código. Sem conserto, None."""
+    try:
+        e = json.loads(corpo)
+        codigo = REDE_POR_NOME[e["rede_codigo"].strip().lower()]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return json.dumps({**e, "rede_codigo": codigo, "rede_recebida": e["rede_codigo"]}, ensure_ascii=False)
+
+
 def _segundos(de: str, ate: dt.datetime) -> float:
     return (ate - dt.datetime.fromisoformat(de)).total_seconds()
 

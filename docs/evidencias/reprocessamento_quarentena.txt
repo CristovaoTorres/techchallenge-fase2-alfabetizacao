@@ -1,0 +1,4 @@
+Antes:            {'alunos_na_gold': '672', 'linhas_na_quarentena': '58'}
+Primeira rodada:  {'candidatos': 6, 'reenviados': 6}
+Depois:           {'alunos_na_gold': '678', 'linhas_na_quarentena': '58'}
+Segunda rodada:   {'candidatos': 0, 'reenviados': 0}

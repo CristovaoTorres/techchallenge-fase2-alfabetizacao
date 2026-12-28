@@ -1,0 +1,115 @@
+{
+  "exec_id": "20261228T171010Z",
+  "tabelas": {
+    "base_modelo_municipio": {
+      "linhas": 10948,
+      "colunas": [
+        "id_municipio",
+        "sigla_uf",
+        "regiao",
+        "capital",
+        "ano_alvo",
+        "ano_atributos",
+        "alvo_taxa",
+        "alvo_atingiu_meta",
+        "meta_ano_alvo",
+        "ant_taxa",
+        "ant_distancia_ate_meta_alvo_pp",
+        "ant_media_portugues",
+        "ant_proporcao_nivel_0",
+        "ant_proporcao_nivel_1",
+        "ant_proporcao_nivel_2",
+        "ant_proporcao_nivel_3",
+        "ant_proporcao_nivel_4",
+        "ant_proporcao_nivel_5",
+        "ant_proporcao_nivel_6",
+        "ant_proporcao_nivel_7",
+        "ant_proporcao_nivel_8",
+        "ant_alunos",
+        "ant_escolas",
+        "ant_participacao_pct",
+        "ant_proficiencia_desvio",
+        "ant_proficiencia_p10",
+        "ant_proficiencia_p90",
+        "ant_taxa_uf"
+      ],
+      "sha256": "005bb86bf06a7dfe1addcaa4ebcfa5a2c28f5f7b979a180598b9a94500b5cbda"
+    },
+    "evolucao_indicador": {
+      "linhas": 16480,
+      "colunas": [
+        "nivel",
+        "id_local",
+        "sigla_uf",
+        "rede_codigo",
+        "ano",
+        "taxa",
+        "taxa_ano_anterior",
+        "variacao_pp"
+      ],
+      "sha256": "938494c3121bdf1fc15bf4c966dff179edfcd2c5c68000ba28164c3990583d08"
+    },
+    "panorama_uf": {
+      "linhas": 75,
+      "colunas": [
+        "sigla_uf",
+        "regiao",
+        "ano",
+        "municipios",
+        "atingiram",
+        "nao_atingiram",
+        "sem_meta",
+        "pct_municipios_atingiram",
+        "taxa_municipal_minima",
+        "taxa_municipal_p10",
+        "taxa_municipal_mediana",
+        "taxa_municipal_p90",
+        "taxa_municipal_maxima"
+      ],
+      "sha256": "332011798ab0726852c8e6dc089f37db25d951ac14ee63b0ff356e612682945f"
+    },
+    "resultado_meta": {
+      "linhas": 16480,
+      "colunas": [
+        "nivel",
+        "id_local",
+        "nome_local",
+        "sigla_uf",
+        "regiao",
+        "ano",
+        "rede_codigo",
+        "taxa",
+        "meta",
+        "situacao",
+        "motivo_sem_meta",
+        "distancia_meta_pp",
+        "depende_da_publicacao",
+        "meta_2030",
+        "distancia_meta_2030_pp",
+        "ritmo_anual_necessario_pp",
+        "aspiracional_distancia_100_pp",
+        "tabela_origem"
+      ],
+      "sha256": "227a71819c9bb728f23d3e966f25877acfdf2ac1b560bf0bef3ac2abcef25a8f"
+    },
+    "validacao_cruzada": {
+      "linhas": 35840,
+      "colunas": [
+        "nivel",
+        "id_local",
+        "rede_codigo",
+        "ano",
+        "alunos",
+        "avaliados",
+        "participacao_pct",
+        "taxa_oficial",
+        "taxa_recalculada",
+        "diferenca_pp",
+        "errado_sem_peso",
+        "errado_com_ausentes",
+        "comparacao"
+      ],
+      "sha256": "d88d2e4a8167af23c8a95b460044f5a2c45a2957bf26cd0a1a5bd831e199f1a9"
+    }
+  }
+}

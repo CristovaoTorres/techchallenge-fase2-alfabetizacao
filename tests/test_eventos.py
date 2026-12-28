@@ -63,3 +63,14 @@ def test_evento_nunca_entra_nas_tabelas_do_lote():
     for pasta in ("silver", "gold", "comum"):
         for p in (camada.SQL / pasta).glob("*.sql"):
             assert "evento" not in p.read_text(encoding="utf-8"), p.name
+
+
+def test_correcao_da_quarentena_conserta_a_rede_e_mantem_a_identidade():
+    novo = json.loads(eventos.corrigir(json.dumps({**OK, "rede_codigo": "Municipal"})))
+    assert (novo["rede_codigo"], novo["rede_recebida"], novo["evento_id"]) == ("3", "Municipal", "e1")
+    assert eventos.validar(json.dumps(novo), {"3550308"})[1] is None
+
+
+@pytest.mark.parametrize("corpo", ["{quebrado", "[1]", json.dumps({**OK, "rede_codigo": "Comunitária"}), json.dumps({**OK, "rede_codigo": None})])
+def test_sem_correcao_segura_o_evento_continua_na_quarentena(corpo):
+    assert eventos.corrigir(corpo) is None

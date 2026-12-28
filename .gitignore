@@ -18,3 +18,6 @@ dados_locais/
 
 # Material do curso, exclusivo do aluno
 *.pdf
+
+# Cópia da Gold para a Fase 3: pequena e feita de dados públicos
+!dados/gold/*.parquet
