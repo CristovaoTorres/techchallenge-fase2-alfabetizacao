@@ -41,6 +41,15 @@ Resources:
             Prefix: athena-resultados/
             ExpirationInDays: 7
             NoncurrentVersionExpiration: { NoncurrentDays: 1 }
+          # Prazo para recuperar o que a limpeza de versoes apagou
+          - Id: esvaziar-silver-apagada
+            Status: Enabled
+            Prefix: silver/
+            NoncurrentVersionExpiration: { NoncurrentDays: 7 }
+          - Id: esvaziar-gold-apagada
+            Status: Enabled
+            Prefix: gold/
+            NoncurrentVersionExpiration: { NoncurrentDays: 7 }
           - Id: limpar-uploads-incompletos
             Status: Enabled
             AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }

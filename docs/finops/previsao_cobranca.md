@@ -34,4 +34,4 @@ Consulta feita em 29/12/2026, às 12h51 de Brasília. A AWS trata os valores com
 | AWS Lambda | 0,015 | 0,000 | Coube na cota gratuita |
 | **Total** | **0,19** | **0,152** | |
 
-**O que corrigimos por causa disso:** a projeção mensal também ignorava as listagens. Elas entraram em [custos.md](custos.md), e o lote passou de US$ 2,22 para US$ 2,33 por mês.
+**O que corrigimos por causa disso:** a projeção mensal também ignorava as listagens. Elas entraram em [custos.md](custos.md), e o lote passou de US$ 2,22 para US$ 2,33 por mês. Depois, [duas otimizações](otimizacoes.md) o levaram a US$ 1,91.

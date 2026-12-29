@@ -111,8 +111,8 @@ O projeto usa o crédito do AWS Academy. Os valores projetam o mesmo desenho em 
 | | US$ |
 |---|---|
 | Uma execução com extração completa | 0,06 |
-| Lote por mês, com extração completa todo dia | 2,33 |
-| Lote por mês, com a fonte sem mudanças | até 0,88 |
+| Lote por mês, com extração completa todo dia | 1,91 |
+| Lote por mês, com a fonte sem mudanças | até 0,46 |
 | Streaming ligado o mês inteiro | 11,05 |
 
 [Tabela completa](docs/finops/custos.md) e [otimizações com antes e depois](docs/finops/otimizacoes.md). No dia mais caro, com todos os testes, a AWS cobrou **US$ 0,15**, contra US$ 0,19 previstos. A [comparação item a item](docs/finops/previsao_cobranca.md) mostrou um custo do S3 que não contávamos, já incluído na tabela acima.
@@ -135,7 +135,7 @@ Uma cópia da Gold está em [`dados/gold/`](dados/gold), para a Fase 3 não depe
 - **PB em 2024 e SP em 2025** mudam de situação conforme a publicação usada. A coluna `depende_da_publicacao` marca os dois.
 - **A troca de versão não é uma transação.** Um erro de serviço no meio dela deixaria tabelas misturadas até a nova tentativa.
 - **O agendamento diário só roda com a sessão do laboratório aberta.** Com ela fechada, a chamada falha ([teste](docs/evidencias/agendamento_laboratorio.md)). É uma restrição do Learner Lab, que não existe em uma conta comum.
-- **Versões antigas** de Silver e Gold não são apagadas.
+- **Silver e Gold guardam só as 3 últimas versões publicadas.** As apagadas podem ser recuperadas por 7 dias; a Bronze guarda todas as cargas.
 
 ## Como rodar
 
@@ -156,10 +156,10 @@ aws sts get-caller-identity        # confira se é a conta certa antes de contin
 
 ### 2. Acesso à fonte
 
-No projeto do Google, ative a BigQuery API e a BigQuery Storage API e crie uma conta de serviço só com o papel `roles/bigquery.readSessionUser`. Baixe a chave dela e guarde-a no Secrets Manager:
+No projeto do Google, ative a BigQuery API e a BigQuery Storage API e crie uma conta de serviço só com o papel `roles/bigquery.readSessionUser`. Baixe a chave dela e guarde-a, cifrada, no Parameter Store:
 
 ```bash
-aws secretsmanager create-secret --name "$ALFAB_GCP_SEGREDO" --secret-string file://chave.json
+aws ssm put-parameter --name "$ALFAB_GCP_SEGREDO" --type SecureString --value file://chave.json
 rm chave.json                      # a chave não deve ficar no computador nem no repositório
 ```
 

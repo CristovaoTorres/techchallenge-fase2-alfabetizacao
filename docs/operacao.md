@@ -26,6 +26,10 @@ Alerta recebido em 28/12/2026, às 14h08 de Brasília, no mesmo minuto da falha 
 
 O alarme de 26 horas dispara uma vez logo após ser criado, porque ainda não há horas completas com sucesso. Em 28/12, ele disparou às 13h41 e voltou ao normal sozinho às 14h41 ([tela](evidencias/console.md#alarme-de-ausência-de-execução)).
 
+## Voltar a uma versão anterior
+
+As 3 últimas versões publicadas de Silver e Gold ficam no catálogo; basta apontar a view para a tabela com o `exec_id` desejado. As apagadas ainda podem ser recuperadas no S3 por 7 dias. O resultado da limpeza aparece na saída de cada etapa no Step Functions; se ela falhar, os dados novos continuam publicados, e a próxima execução tenta de novo. Para simular: `python scripts/limpar_versoes.py`.
+
 ## Registros
 
 Um arquivo novo por etapa em `ops/`, nunca sobrescrito, consultável no Athena:

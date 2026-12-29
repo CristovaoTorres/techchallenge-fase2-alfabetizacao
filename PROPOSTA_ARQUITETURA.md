@@ -95,7 +95,7 @@ Em 2023, os microdados não têm SP, AC, DF nem RR. A falta de SP explica cerca 
 | O agendamento pode parar com a sessão encerrada | Teste iniciado em 28/12; resultado esperado em 29/12. Se parar, rodamos nas sessões e declaramos a limitação |
 | Criação de algum serviço bloqueada no laboratório | Só a leitura foi testada na maioria; testar a criação de cada um antes de depender dele |
 | Estourar os US$ 50 | O Kinesis é o único item previsto com cobrança por hora; conferência do saldo e cópia da Gold fora da AWS |
-| Acesso da AWS ao BigQuery exige uma credencial do Google | Guardar no Secrets Manager, nunca no repositório |
+| Acesso da AWS ao BigQuery exige uma credencial do Google | Guardar cifrada na AWS (hoje, no Parameter Store), nunca no repositório |
 | A fonte mudar de novo | Bronze guarda cada extração, sem sobrescrever |
 
 ## 6. Calendário e divisão

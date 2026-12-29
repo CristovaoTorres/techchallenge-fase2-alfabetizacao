@@ -11,7 +11,7 @@
   "s3_gb_mes": 0.023,
   "s3_gravacao": 0.000005,
   "step_functions_transicao": 0.000025,
-  "secrets_manager_segredo": 0.4,
+  "parameter_store_padrao": 0,
   "cloudwatch_alarme": 0.1,
   "kinesis_shard_hora": 0.015,
   "bigquery_leitura_tib": 1.1,

@@ -158,11 +158,11 @@ def executar(fonte, s3, bucket: str, agora: dt.datetime, forcar: bool = False, e
         registro.gravar(s3, bucket, f"ops/execucoes/{run_id}_bronze.json", [r])
 
 
-def credenciais_do_segredo(secrets, nome: str):
-    """Lê a conta de serviço do Secrets Manager. A chave fica só na memória."""
+def credenciais_do_segredo(ssm, nome: str):
+    """Lê a conta de serviço do Parameter Store. A chave fica só na memória."""
     from google.oauth2 import service_account
 
-    chave = json.loads(secrets.get_secret_value(SecretId=nome)["SecretString"])
+    chave = json.loads(ssm.get_parameter(Name=nome, WithDecryption=True)["Parameter"]["Value"])
     return service_account.Credentials.from_service_account_info(
         chave, scopes=["https://www.googleapis.com/auth/bigquery.readonly"]
     )
@@ -210,7 +210,7 @@ def main() -> int:
     args = ap.parse_args()
     # Sem segredo configurado, usa o login padrão do Google (application-default).
     segredo = os.environ.get("ALFAB_GCP_SEGREDO")
-    credenciais = credenciais_do_segredo(boto3.client("secretsmanager"), segredo) if segredo else None
+    credenciais = credenciais_do_segredo(boto3.client("ssm"), segredo) if segredo else None
     fonte = FonteBigQuery(os.environ["ALFAB_GCP_PROJETO"], credenciais)
     m = executar(fonte, boto3.client("s3"), os.environ["ALFAB_BUCKET"], dt.datetime.now(dt.timezone.utc), args.forcar)
     print(f"run_id {m['run_id']}")

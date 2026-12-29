@@ -9,7 +9,7 @@ Parameters:
   ChaveCodigo: { Type: String, Description: Pacote do codigo no bucket de dados }
   ChaveBibliotecas: { Type: String, Description: Pacote de bibliotecas no bucket de dados }
   ProjetoGcp: { Type: String, Description: Projeto do Google usado para ler o BigQuery }
-  SegredoGcp: { Type: String, Default: alfab/gcp-leitor }
+  ParametroGcp: { Type: String, Default: alfab-gcp-leitor }
   Agendamento:
     Type: String
     Default: cron(0 6 * * ? *)
@@ -50,7 +50,7 @@ Resources:
           ALFAB_PROJETO: !Ref Projeto
           ALFAB_BUCKET: !Sub "${Projeto}-dados-${AWS::AccountId}"
           ALFAB_GCP_PROJETO: !Ref ProjetoGcp
-          ALFAB_GCP_SEGREDO: !Ref SegredoGcp
+          ALFAB_GCP_SEGREDO: !Ref ParametroGcp
       Tags: [{ Key: projeto, Value: !Ref Projeto }]
 
   LogsEtapaSql:

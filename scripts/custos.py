@@ -10,10 +10,12 @@ from pathlib import Path
 import boto3
 
 from alfab.athena import Athena
+from alfab.limpeza import MANTER
 
 RAIZ = Path(__file__).resolve().parents[1]
 MINIMO_ATHENA = 10 * 1024**2  # o Athena cobra pelo menos 10 MB por consulta
 DIAS, HORAS = 30, 730
+VERSOES = MANTER + 7  # as mantidas mais as apagadas nos últimos 7 dias, ainda recuperáveis
 # O Athena lista os arquivos do S3 a cada consulta. Não há medida por execução: a média vem da
 # cobrança de 28/12/2026, com 5.584 listagens em 625 consultas, incluindo DDL.
 LISTAGENS_POR_CONSULTA = 5584 / 625
@@ -101,7 +103,7 @@ def main() -> None:
     gravados, listagens = gravacoes(ini, fim), round(todas * LISTAGENS_POR_CONSULTA)
     gbs = sum(x["segundos"] * x["gb"] for x in ls)
     origem = int(ops["bronze"]["bytes_lidos"])
-    gb_fim_mes = (s3["bronze"] + DIAS * s3["versao"]) / 1e9
+    gb_fim_mes = (s3["bronze"] + VERSOES * s3["versao"]) / 1e9
     lote = [  # serviço, unidade, medido por execução, quantidade no mês, preço
         ("AWS Lambda", "GB-segundo", br(gbs, 1), gbs * DIAS, pr["lambda_gb_segundo"]),
         ("AWS Lambda", "requisição", str(len(ls)), len(ls) * DIAS, pr["lambda_requisicao"]),
@@ -110,7 +112,7 @@ def main() -> None:
         ("S3, armazenamento", "GB-mês", f"{br(s3['versao'] / 1e6, 1)} MB de Silver e Gold", gb_fim_mes, pr["s3_gb_mes"]),
         ("S3, gravações", "requisição", str(gravados), gravados * DIAS, pr["s3_gravacao"]),
         ("S3, listagens", "requisição", f"{listagens} (estimada)", listagens * DIAS, pr["s3_gravacao"]),
-        ("Secrets Manager", "segredo", "1 fixo", 1, pr["secrets_manager_segredo"]),
+        ("Parameter Store", "parâmetro padrão", "1 fixo", 1, pr["parameter_store_padrao"]),
         ("CloudWatch", "alarme", "1 fixo", 1, pr["cloudwatch_alarme"]),
         ("BigQuery, leitura", "TiB", f"{br(origem / 1e6, 1)} MB", origem / 1024**4 * DIAS, pr["bigquery_leitura_tib"]),
         ("Google, saída de rede", "GiB", f"{br(origem / 1e6, 1)} MB", origem / 1024**3 * DIAS, pr["google_saida_gib"]),
@@ -165,7 +167,7 @@ O Kinesis cobra por hora mesmo sem eventos; por isso fica desligado fora dos tes
 | Armazenamento | Tamanho dos objetos no S3 |
 | Bytes do Google | Tamanho das tabelas baixadas; o tráfego real deve ser menor, por causa da compressão |
 | Extração completa todo dia | **Premissa pessimista.** Quando a fonte não muda, nada é baixado, e as duas linhas do Google caem a zero |
-| Armazenamento no mês | Bronze atual mais {DIAS} versões de Silver e Gold, sem apagar nenhuma |
+| Armazenamento no mês | Bronze atual mais {VERSOES} versões de Silver e Gold: {MANTER} mantidas e 7 dias de versões apagadas, ainda recuperáveis |
 | Gravações no S3 | Arquivos gravados no bucket durante a execução |
 | Listagens no S3 | {todas} consultas, contando DDL, vezes a média de {br(LISTAGENS_POR_CONSULTA, 1)} listagens por consulta da [cobrança de 28/12](previsao_cobranca.md) |
 | Preços | Tabelas oficiais, consultadas em {pr['consultado_em']}: {', '.join(pr['fontes'])} |
