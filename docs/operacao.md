@@ -16,6 +16,7 @@ No Learner Lab, o agendamento só funciona com a sessão aberta ([teste](evidenc
 |---|---|---|
 | Dado reprovado | E-mail do tópico `alfab-alertas` | Assim que a etapa termina |
 | Erro que persiste | O mesmo e-mail | Depois da terceira tentativa, com esperas de 20 s e 40 s |
+| Gasto do mês acima de US$ 5 | E-mail do orçamento `alfab-mensal` | Depois que a AWS lança o uso, o que leva até 24 horas |
 | Pipeline que não rodou, travou ou foi abortada | Alarme `alfab-sem-sucesso-em-26h` | Até 26 horas depois do último sucesso, mais o tempo de avaliação |
 
 O e-mail só chega se a assinatura do tópico tiver sido confirmada pelo destinatário.

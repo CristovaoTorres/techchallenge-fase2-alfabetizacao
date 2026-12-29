@@ -14,6 +14,10 @@ Parameters:
     Type: String
     Default: ""
     Description: E-mail que recebe os alertas; vazio nao cria assinatura
+  OrcamentoMensal:
+    Type: Number
+    Default: 5
+    Description: Gasto mensal da conta, em dolares, que dispara o aviso por e-mail
 
 Conditions:
   TemEmail: !Not [!Equals [!Ref EmailAlertas, ""]]
@@ -104,6 +108,21 @@ Resources:
       TopicArn: !Ref Alertas
       Protocol: email
       Endpoint: !Ref EmailAlertas
+
+  # Conta o uso antes dos creditos; com eles, o gasto apareceria sempre zerado.
+  Orcamento:
+    Type: AWS::Budgets::Budget
+    Condition: TemEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${Projeto}-mensal"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref OrcamentoMensal, Unit: USD }
+        CostTypes: { IncludeCredit: false, IncludeRefund: false }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref EmailAlertas }]
 
 Outputs:
   Bucket: { Value: !Ref Dados }

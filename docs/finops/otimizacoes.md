@@ -24,6 +24,7 @@ Medições de 28 e 29/12/2026, no ambiente do projeto.
 ## Limites contra gasto inesperado
 
 - O Athena cancela qualquer consulta que leia mais de 2 GB (`infra/base.yaml`).
+- Um orçamento da AWS (`alfab-mensal`) avisa por e-mail se a conta passar de US$ 5 no mês. Ele ignora os créditos, que fariam o gasto parecer zero. Em 29/12, já marcava US$ 0,156. O envio do aviso ainda não foi provocado.
 - O Kinesis, único item cobrado por hora, só é ligado para testes.
 - Resultados de consultas expiram em 7 dias, e os logs, em 30.
 
