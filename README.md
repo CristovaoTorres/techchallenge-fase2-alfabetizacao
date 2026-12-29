@@ -110,12 +110,12 @@ O projeto usa o crédito do AWS Academy. Os valores projetam o mesmo desenho em 
 
 | | US$ |
 |---|---|
-| Uma execução com extração completa | 0,05 |
-| Lote por mês, com extração completa todo dia | 2,22 |
-| Lote por mês, com a fonte sem mudanças | até 0,77 |
+| Uma execução com extração completa | 0,06 |
+| Lote por mês, com extração completa todo dia | 2,33 |
+| Lote por mês, com a fonte sem mudanças | até 0,88 |
 | Streaming ligado o mês inteiro | 11,05 |
 
-[Tabela completa](docs/finops/custos.md) e [otimizações com antes e depois](docs/finops/otimizacoes.md). A cobrança oficial ainda não apareceu; a [previsão para o dia mais caro](docs/finops/previsao_cobranca.md), com todos os testes, é de US$ 0,19.
+[Tabela completa](docs/finops/custos.md) e [otimizações com antes e depois](docs/finops/otimizacoes.md). No dia mais caro, com todos os testes, a AWS cobrou **US$ 0,15**, contra US$ 0,19 previstos. A [comparação item a item](docs/finops/previsao_cobranca.md) mostrou um custo do S3 que não contávamos, já incluído na tabela acima.
 
 ## Uso em inteligência artificial
 
@@ -134,7 +134,7 @@ Uma cópia da Gold está em [`dados/gold/`](dados/gold), para a Fase 3 não depe
 - **Os microdados de 2023 não têm SP, AC, DF e RR.** O recálculo nacional daquele ano difere 1,56 ponto do oficial, e cerca de 0,4 ponto continua sem explicação.
 - **PB em 2024 e SP em 2025** mudam de situação conforme a publicação usada. A coluna `depende_da_publicacao` marca os dois.
 - **A troca de versão não é uma transação.** Um erro de serviço no meio dela deixaria tabelas misturadas até a nova tentativa.
-- **O agendamento com o laboratório fechado** ainda não foi comprovado.
+- **O agendamento diário só roda com a sessão do laboratório aberta.** Com ela fechada, a chamada falha ([teste](docs/evidencias/agendamento_laboratorio.md)). É uma restrição do Learner Lab, que não existe em uma conta comum.
 - **Versões antigas** de Silver e Gold não são apagadas.
 
 ## Como rodar

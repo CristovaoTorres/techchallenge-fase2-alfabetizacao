@@ -14,6 +14,9 @@ from alfab.athena import Athena
 RAIZ = Path(__file__).resolve().parents[1]
 MINIMO_ATHENA = 10 * 1024**2  # o Athena cobra pelo menos 10 MB por consulta
 DIAS, HORAS = 30, 730
+# O Athena lista os arquivos do S3 a cada consulta. Não há medida por execução: a média vem da
+# cobrança de 28/12/2026, com 5.584 listagens em 625 consultas, incluindo DDL.
+LISTAGENS_POR_CONSULTA = 5584 / 625
 projeto, bucket = os.environ.get("ALFAB_PROJETO", "alfab"), os.environ["ALFAB_BUCKET"]
 
 
@@ -29,24 +32,33 @@ def lambdas(inicio: dt.datetime, fim: dt.datetime) -> list[dict]:
     return saida
 
 
-def consultas(inicio: dt.datetime, fim: dt.datetime) -> tuple[int, int, int]:
-    """(consultas cobradas, bytes lidos, bytes cobrados). DDL não é cobrado."""
+def consultas(inicio: dt.datetime, fim: dt.datetime) -> tuple[int, int, int, int]:
+    """(consultas cobradas, bytes lidos, bytes cobrados, total de consultas). DDL não é cobrado."""
     cli, ids, n, lidos, cobrados = boto3.client("athena"), [], 0, 0, 0
+    todas = 0
     for p in cli.get_paginator("list_query_executions").paginate(WorkGroup=projeto, PaginationConfig={"MaxItems": 400}):
         ids += p["QueryExecutionIds"]
     for i in range(0, len(ids), 50):
         for q in cli.batch_get_query_execution(QueryExecutionIds=ids[i:i + 50])["QueryExecutions"]:
-            ddl = q["StatementType"] == "DDL" and " AS\n" not in q["Query"]
-            if ddl or not inicio <= q["Status"]["SubmissionDateTime"] <= fim:
+            if not inicio <= q["Status"]["SubmissionDateTime"] <= fim:
+                continue
+            todas += 1
+            if q["StatementType"] == "DDL" and " AS\n" not in q["Query"]:
                 continue
             b = q["Statistics"].get("DataScannedInBytes", 0)
             n, lidos, cobrados = n + 1, lidos + b, cobrados + max(b, MINIMO_ATHENA)
-    return n, lidos, cobrados
+    return n, lidos, cobrados, todas
+
+
+def gravacoes(inicio: dt.datetime, fim: dt.datetime) -> int:
+    """Arquivos gravados no bucket durante a execução, em qualquer pasta."""
+    paginas = boto3.client("s3").get_paginator("list_object_versions").paginate(Bucket=bucket)
+    return sum(inicio <= v["LastModified"] <= fim for p in paginas for v in p.get("Versions", []))
 
 
 def armazenamento(exec_ids: dict[str, str]) -> dict:
     s3 = boto3.client("s3")
-    r = {"bronze": 0, "versao": 0, "objetos_versao": 0}
+    r = {"bronze": 0, "versao": 0}
     for camada in ("bronze", "silver", "gold"):
         for p in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=f"{camada}/"):
             for o in p.get("Contents", []):
@@ -54,7 +66,6 @@ def armazenamento(exec_ids: dict[str, str]) -> dict:
                     r["bronze"] += o["Size"]
                 elif f"exec_id={exec_ids[camada]}/" in o["Key"]:
                     r["versao"] += o["Size"]
-                    r["objetos_versao"] += 1
     return r
 
 
@@ -80,13 +91,14 @@ def main() -> None:
         sys.exit(f"{nome} rodou ao mesmo tempo que {', '.join(outras)}; meça uma execução isolada")
     passos = sum("stateEnteredEventDetails" in e for p in sfn.get_paginator("get_execution_history").paginate(executionArn=arn) for e in p["events"])
     athena = Athena(boto3.client("athena"), projeto)
-    n, lidos, cobrados = consultas(ini, fim)  # antes das consultas deste próprio script
+    n, lidos, cobrados, todas = consultas(ini, fim)  # antes das consultas deste próprio script
     ops = {x["camada"]: x for x in athena.linhas(
         f"SELECT camada, exec_id, segundos, bytes_lidos, linhas_saida FROM {projeto}_ops.execucoes WHERE execucao = '{nome}'")[0]}
     ls = lambdas(ini, fim)
     if {x["funcao"] for x in ls} != {"etapa", "etapa-sql"} or not n:
         sys.exit("medição incompleta: os logs da Lambda ou as consultas do Athena ainda não apareceram; tente em um minuto")
     s3 = armazenamento({c: ops[c]["exec_id"] for c in ("silver", "gold")})
+    gravados, listagens = gravacoes(ini, fim), round(todas * LISTAGENS_POR_CONSULTA)
     gbs = sum(x["segundos"] * x["gb"] for x in ls)
     origem = int(ops["bronze"]["bytes_lidos"])
     gb_fim_mes = (s3["bronze"] + DIAS * s3["versao"]) / 1e9
@@ -96,7 +108,8 @@ def main() -> None:
         ("Athena", "TB cobrado", f"{br(cobrados / 1e6, 1)} MB em {n} consultas", cobrados / 1e12 * DIAS, pr["athena_tb"]),
         ("Step Functions", "transição", str(passos + 1), (passos + 1) * DIAS, pr["step_functions_transicao"]),
         ("S3, armazenamento", "GB-mês", f"{br(s3['versao'] / 1e6, 1)} MB de Silver e Gold", gb_fim_mes, pr["s3_gb_mes"]),
-        ("S3, gravações", "requisição", f"{s3['objetos_versao'] + 2 * n} (estimada)", (s3["objetos_versao"] + 2 * n) * DIAS, pr["s3_gravacao"]),
+        ("S3, gravações", "requisição", str(gravados), gravados * DIAS, pr["s3_gravacao"]),
+        ("S3, listagens", "requisição", f"{listagens} (estimada)", listagens * DIAS, pr["s3_gravacao"]),
         ("Secrets Manager", "segredo", "1 fixo", 1, pr["secrets_manager_segredo"]),
         ("CloudWatch", "alarme", "1 fixo", 1, pr["cloudwatch_alarme"]),
         ("BigQuery, leitura", "TiB", f"{br(origem / 1e6, 1)} MB", origem / 1024**4 * DIAS, pr["bigquery_leitura_tib"]),
@@ -153,7 +166,8 @@ O Kinesis cobra por hora mesmo sem eventos; por isso fica desligado fora dos tes
 | Bytes do Google | Tamanho das tabelas baixadas; o tráfego real deve ser menor, por causa da compressão |
 | Extração completa todo dia | **Premissa pessimista.** Quando a fonte não muda, nada é baixado, e as duas linhas do Google caem a zero |
 | Armazenamento no mês | Bronze atual mais {DIAS} versões de Silver e Gold, sem apagar nenhuma |
-| Gravações no S3 | Arquivos da execução mais 2 por consulta (resultado e metadados do Athena) |
+| Gravações no S3 | Arquivos gravados no bucket durante a execução |
+| Listagens no S3 | {todas} consultas, contando DDL, vezes a média de {br(LISTAGENS_POR_CONSULTA, 1)} listagens por consulta da [cobrança de 28/12](previsao_cobranca.md) |
 | Preços | Tabelas oficiais, consultadas em {pr['consultado_em']}: {', '.join(pr['fontes'])} |
 
 Ficam de fora, por serem mínimos neste volume: leituras do S3, ingestão de logs, e-mails do SNS, agendamento e catálogo do Glue.

@@ -54,7 +54,7 @@ Na primeira tentativa, a leitura inicial voltou vazia: o Kafka ainda criava as p
 
 ## O que é projeção, não medição
 
-- Todos os custos da primeira tabela são preço oficial vezes horas. Falta conferir com a [cobrança](previsao_cobranca.md).
+- Todos os custos da primeira tabela são preço oficial vezes horas. A [cobrança de 28/12](previsao_cobranca.md) confirmou o preço por hora do Kinesis (US$ 0,0029 por 0,19 hora) e da EC2 `t3.small` (US$ 0,0038 por 0,18 hora). As demais opções não foram cobradas, porque não rodaram.
 - O volume de eventos foi tratado como desprezível (até 10 mil por mês); não inclui o custo da Lambda.
 - EC2 e Fargate incluem um endereço IPv4 público (US$ 0,005/h). EC2 inclui 20 GB de disco gp3; MSK, 20 GB no total.
 - O MSK Serverless ainda cobra por partição e por dados, fora desta conta.

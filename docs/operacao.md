@@ -4,6 +4,8 @@
 
 EventBridge Scheduler (todo dia, 6h de Brasília) → Step Functions `alfab-pipeline` → Lambda `alfab-etapa`, uma chamada por camada: Bronze, Silver e Gold.
 
+No Learner Lab, o agendamento só funciona com a sessão aberta ([teste](evidencias/agendamento_laboratorio.md)). Com o laboratório fechado, o horário é perdido, e a execução precisa ser iniciada à mão depois.
+
 - **Erro de rede ou de serviço:** a etapa é tentada mais 2 vezes.
 - **Dado reprovado ou fonte com formato diferente:** não há nova tentativa, porque repetir não conserta o dado.
 - **Nos dois casos, se a falha persistir:** aviso no SNS e execução encerrada como falha. Se a causa for uma regra reprovada, a versão publicada antes continua disponível.

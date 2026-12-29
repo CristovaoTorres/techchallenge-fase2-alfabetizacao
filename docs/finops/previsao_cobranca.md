@@ -16,5 +16,22 @@ Previsão feita antes de a cobrança aparecer, para depois comparar com ela. É 
 
 - O uso vem das métricas da própria AWS às 14h55 de Brasília. Os preços são os oficiais, sem descontar as cotas gratuitas, que podem levar a cobrança para menos.
 - O Google não cobra nada: o projeto não tem conta de faturamento e fica dentro da cota gratuita.
-- **Situação da cobrança oficial:** às 14h55, o Cost Explorer ainda mostrava US$ 0, e o laboratório, US$ 0 de US$ 50. A AWS leva até 24 horas para lançar o uso, então esse zero ainda não prova nada.
-- Para conferir: `python scripts/cobranca.py`, que gera `cobranca.md` com o valor cobrado por serviço.
+- Para refazer a consulta: `python scripts/cobranca.py --ate 2026-12-29`, que gera [cobranca.md](cobranca.md).
+
+## O que foi cobrado
+
+Consulta feita em 29/12/2026, às 12h51 de Brasília. A AWS trata os valores como estimativa até fechar o mês.
+
+| Item | Previsto (US$) | Cobrado (US$) | Por que mudou |
+|---|---|---|---|
+| Cost Explorer | 0,050 | 0,060 | Foram 6 consultas, não 5 |
+| S3 | 0,010 | 0,040 | **Faltou contar as listagens:** o Athena fez a maior parte das 5.584 do dia, cobradas ao preço de gravação |
+| Athena | 0,045 | 0,038 | 7,6 GB cobrados, não 9 |
+| EC2 com Kafka | 0,006 | 0,005 | |
+| Secrets Manager | 0,013 | 0,005 | Segredo criado no meio do dia |
+| Kinesis | 0,045 | 0,003 | Cobrou a fração usada, 0,19 hora, e não horas cheias |
+| CloudWatch e Step Functions | 0,005 | 0,002 | |
+| AWS Lambda | 0,015 | 0,000 | Coube na cota gratuita |
+| **Total** | **0,19** | **0,152** | |
+
+**O que corrigimos por causa disso:** a projeção mensal também ignorava as listagens. Elas entraram em [custos.md](custos.md), e o lote passou de US$ 2,22 para US$ 2,33 por mês.
